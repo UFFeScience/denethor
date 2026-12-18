@@ -1,5 +1,5 @@
 
---Copiar Tabelas
+--Copy tables
 DO $$
 DECLARE
     table_record RECORD;
@@ -24,7 +24,7 @@ BEGIN
     END LOOP;
 END $$;
 
---Alterar Tabelas para remover dependência das sequences:
+--Alter tables to remove the dependency on the sequences:
 DO $$
 DECLARE
     table_record RECORD;

@@ -9,9 +9,9 @@ from file f
 join execution_file ef on ef.file_id = f.file_id
 where f.file_name not like 'maf%' --2185
 
--- registros com transfer_duration de subtree_files na atividade maf_db_creator = 0
--- executados em fx com cache local desses arquivos para agilizar o processo
--- ajustar pegando o tempo de file_metrics
+-- rows with transfer_duration of subtree_files in the maf_db_creator activity = 0
+-- executed in functions with a local cache of those files to speed up the process
+-- adjust by taking the time from file_metrics
 SELECT * FROM (
 	SELECT
 	    se.se_id,
@@ -66,7 +66,7 @@ ORDER BY ABS(avg_duration_by_range - p50_duration_by_range) desc;
 
 
 
--- Atualizar ef.transfer_duration quando for zero
+-- Update ef.transfer_duration when it is zero
 UPDATE execution_file ef
 SET
     transfer_duration = COALESCE(t1.avg_duration_by_range, 0)
@@ -120,7 +120,7 @@ WHERE
 
 
 
--- atualizando service_execution para salvar os valores originais dos campos
+-- updating service_execution to save the original values of the fields
 UPDATE service_execution
 SET original_values = json_build_object(
     'se_id', se_id,
@@ -177,8 +177,8 @@ WHERE se_id IN (
 
 
 
--- Para os casos quem que consumed_durations foi atualizado, mas ainda ficou com valor 0
--- Indica que o execution_file não tinha transfer_duration atualizado
+-- For the cases in which consumed_durations was updated but still ended with value 0
+-- This indicates that execution_file did not have transfer_duration updated
 -- Update consumed_files_transfer_duration in service_execution
 UPDATE service_execution se
 SET updated_consumed_duration = FALSE
@@ -208,7 +208,7 @@ WHERE
 ;
 
 
--- validando que os valores ajustados de duration e billed_duration estão coerentes com os originais + consumed_duration
+-- validating that the adjusted values of duration and billed_duration are consistent with the original ones + consumed_duration
 select * from (
 	select (t.duration - t.consumed_duration - t.original_duration)::int as duration_diff,
 			(t.billed_duration - t.consumed_duration - t.original_billed_duration)::int as billed_duration_diff, 

@@ -1,10 +1,10 @@
 -- =====================================================================
--- QUERIES DE VALIDAÇÃO PARA MIGRAÇÃO DE BANCO DE DADOS
--- Execute estas queries na instância antiga e nova para comparar resultados
+-- DATABASE MIGRATION VALIDATION QUERIES
+-- Run these queries on the old and the new instance to compare results
 -- =====================================================================
 
 -- =====================================================================
--- 1. CONTAGEM DE REGISTROS POR TABELA
+-- 1. COUNT OF ROWS PER TABLE
 -- =====================================================================
 SELECT 'provider' as objeto, COUNT(*) as total_registros FROM provider
 UNION ALL
@@ -32,7 +32,7 @@ SELECT 'bucket_ranges', COUNT(*) FROM bucket_ranges
 ORDER BY objeto;
 
 -- =====================================================================
--- 2. CHECKSUMS DAS TABELAS (usando MD5 dos dados ordenados)
+-- 2. TABLE CHECKSUMS (using MD5 of the ordered data)
 -- =====================================================================
 SELECT 'provider' as objeto, MD5(string_agg(provider_id::text || '|' || provider_name || '|' || provider_tag, '' ORDER BY provider_id)) as checksum FROM provider
 UNION ALL
@@ -60,7 +60,7 @@ SELECT 'bucket_ranges', MD5(string_agg(bucket_range_id::text || '|' || size1_gb:
 ORDER BY objeto;
 
 -- =====================================================================
--- 3. VALIDAÇÃO DE INTEGRIDADE REFERENCIAL
+-- 3. REFERENTIAL INTEGRITY VALIDATION
 -- =====================================================================
 SELECT 'provider_configuration_fk' as objeto, COUNT(*) as registros_com_problema FROM provider_configuration pc LEFT JOIN provider p ON pc.provider_id = p.provider_id WHERE p.provider_id IS NULL
 UNION ALL
@@ -84,7 +84,7 @@ SELECT 'execution_statistics_stats_fk', COUNT(*) FROM execution_statistics es LE
 ORDER BY objeto;
 
 -- =====================================================================
--- 4. VALIDAÇÃO DE CONSTRAINTS E REGRAS DE NEGÓCIO
+-- 4. VALIDATION OF CONSTRAINTS AND BUSINESS RULES
 -- =====================================================================
 SELECT 'execution_file_transfer_type_check' as objeto, COUNT(*) as registros_com_problema FROM execution_file WHERE transfer_type NOT IN ('consumed', 'produced')
 UNION ALL
@@ -100,7 +100,7 @@ SELECT 'file_size_check', COUNT(*) FROM file WHERE file_size < 0
 ORDER BY objeto;
 
 -- =====================================================================
--- 5. ESTATÍSTICAS AGREGADAS PARA COMPARAÇÃO
+-- 5. AGGREGATED STATISTICS FOR COMPARISON
 -- =====================================================================
 SELECT 'execucoes_por_workflow' as objeto,
        'workflow_name=' || COALESCE(w.workflow_name,'') || ';total_execucoes=' || COUNT(we.we_id) || ';primeira_execucao=' || MIN(we.start_time) || ';ultima_execucao=' || MAX(we.end_time) || ';duracao_media=' || AVG(we.duration) || ';total_inputs=' || SUM(we.input_count) as info
@@ -123,12 +123,12 @@ GROUP BY transfer_type
 ORDER BY objeto, info;
 
 -- =====================================================================
--- 6. VERIFICAÇÕES DE SEQUÊNCIAS (SERIAL)
+-- 6. SEQUENCE (SERIAL) CHECKS
 -- =====================================================================
 SELECT 'sequence_check' as objeto, schemaname, sequencename, last_value, increment_by, max_value, min_value FROM pg_sequences WHERE schemaname = 'public' ORDER BY sequencename;
 
 -- =====================================================================
--- 7. SAMPLE DE DADOS PARA VERIFICAÇÃO MANUAL
+-- 7. DATA SAMPLE FOR MANUAL CHECKING
 -- =====================================================================
 WITH sample_workflow_executions AS (
     SELECT 'sample_workflow_executions' as objeto,
@@ -155,13 +155,13 @@ UNION ALL
 SELECT * FROM sample_files;
 
 -- =====================================================================
--- INSTRUÇÕES DE USO:
+-- INSTRUCTIONS FOR USE:
 -- 
--- 1. Execute este script completo na instância ANTIGA
--- 2. Salve os resultados em um arquivo
--- 3. Execute este script completo na instância NOVA
--- 4. Compare os resultados linha por linha
+-- 1. Run this whole script on the OLD instance
+-- 2. Save the results to a file
+-- 3. Run this whole script on the NEW instance
+-- 4. Compare the results line by line
 -- 
--- Os resultados devem ser IDÊNTICOS entre as duas instâncias se a 
--- migração foi bem-sucedida.
+-- The results must be IDENTICAL between the two instances if the
+-- migration was successful.
 -- =====================================================================

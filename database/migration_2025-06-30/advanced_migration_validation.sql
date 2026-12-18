@@ -1,13 +1,14 @@
 -- =====================================================================
--- QUERIES AVANÇADAS DE VALIDAÇÃO PÓS-MIGRAÇÃO
--- Execute após as queries básicas para validações mais específicas
+-- ADVANCED POST-MIGRATION VALIDATION QUERIES
+-- Run after the basic queries for more specific validations
 -- =====================================================================
 
 -- =====================================================================
--- 1. VALIDAÇÃO DE DADOS ÚNICOS E DUPLICATAS
+-- 1. VALIDATION OF UNIQUE DATA AND DUPLICATES
 -- =====================================================================
 
--- Verificar se há duplicatas na tabela workflow_execution (execution_tag deve ser único)
+-- Check for duplicates in the workflow_execution table (execution_tag
+-- must be unique)
 SELECT 'duplicata_execution_tag' as validacao,
        execution_tag,
        COUNT(*) as ocorrencias
@@ -15,7 +16,8 @@ FROM workflow_execution
 GROUP BY execution_tag
 HAVING COUNT(*) > 1;
 
--- Verificar se há duplicatas na tabela file (combinação de campos deve ser única)
+-- Check for duplicates in the file table (the combination of fields
+-- must be unique)
 SELECT 'duplicata_file_unique_constraint' as validacao,
        file_name,
        file_bucket,
@@ -26,7 +28,8 @@ FROM file
 GROUP BY file_name, file_bucket, file_path, file_size
 HAVING COUNT(*) > 1;
 
--- Verificar se há duplicatas na tabela task (combinação de activity_id, input_list, output_list deve ser única)
+-- Check for duplicates in the task table (the combination of
+-- activity_id, input_list, output_list must be unique)
 SELECT 'duplicata_task_unique_constraint' as validacao,
        activity_id,
        input_list,
@@ -37,10 +40,11 @@ GROUP BY activity_id, input_list, output_list
 HAVING COUNT(*) > 1;
 
 -- =====================================================================
--- 2. VALIDAÇÃO DE CONSISTÊNCIA DE DADOS CALCULADOS
+-- 2. VALIDATION OF THE CONSISTENCY OF CALCULATED DATA
 -- =====================================================================
 
--- Verificar se a duração calculada bate com start_time e end_time em workflow_execution
+-- Check that the calculated duration matches start_time and end_time
+-- in workflow_execution
 SELECT 'workflow_execution_duration_consistency' as validacao,
        we_id,
        duration as duration_stored,
@@ -51,7 +55,8 @@ WHERE ABS(duration - EXTRACT(EPOCH FROM (end_time - start_time))) > 0.001
 ORDER BY diferenca DESC
 LIMIT 10;
 
--- Verificar se a duração calculada bate com start_time e end_time em service_execution
+-- Check that the calculated duration matches start_time and end_time
+-- in service_execution
 SELECT 'service_execution_duration_consistency' as validacao,
        se_id,
        duration as duration_stored,
@@ -63,10 +68,10 @@ ORDER BY diferenca DESC
 LIMIT 10;
 
 -- =====================================================================
--- 3. VALIDAÇÃO DE RANGES E VALORES EXTREMOS
+-- 3. VALIDATION OF RANGES AND EXTREME VALUES
 -- =====================================================================
 
--- Verificar se há valores extremos ou suspeitos em durações
+-- Check for extreme or suspicious values in durations
 SELECT 'workflow_execution_extreme_durations' as validacao,
        MIN(duration) as min_duration,
        MAX(duration) as max_duration,
@@ -85,7 +90,7 @@ SELECT 'service_execution_extreme_durations' as validacao,
        COUNT(CASE WHEN duration = 0 THEN 1 END) as zero_durations
 FROM service_execution;
 
--- Verificar valores extremos em file_size
+-- Check extreme values in file_size
 SELECT 'file_extreme_sizes' as validacao,
        MIN(file_size) as min_size,
        MAX(file_size) as max_size,
@@ -96,11 +101,11 @@ SELECT 'file_extreme_sizes' as validacao,
 FROM file;
 
 -- =====================================================================
--- 4. VALIDAÇÃO DE CONSISTÊNCIA ENTRE TABELAS RELACIONADAS
+-- 4. VALIDATION OF CONSISTENCY BETWEEN RELATED TABLES
 -- =====================================================================
 
--- Verificar se consumed_files_count e produced_files_count em service_execution
--- batem com os registros em execution_file
+-- Check that consumed_files_count and produced_files_count in
+-- service_execution match the rows in execution_file
 SELECT 'service_execution_file_count_consistency' as validacao,
        se.se_id,
        se.consumed_files_count as consumed_stored,
@@ -117,7 +122,8 @@ HAVING ABS(COALESCE(se.consumed_files_count, 0) - COUNT(CASE WHEN ef.transfer_ty
 ORDER BY consumed_diff + produced_diff DESC
 LIMIT 10;
 
--- Verificar se input_count em workflow_execution bate com alguma lógica de contagem
+-- Check that input_count in workflow_execution matches some counting
+-- logic
 SELECT 'workflow_execution_input_consistency' as validacao,
        we.we_id,
        we.input_count as input_count_stored,
@@ -141,10 +147,11 @@ ORDER BY diferenca DESC
 LIMIT 10;
 
 -- =====================================================================
--- 5. VALIDAÇÃO DE TIMESTAMPS E ORDENAÇÃO TEMPORAL
+-- 5. VALIDATION OF TIMESTAMPS AND TEMPORAL ORDER
 -- =====================================================================
 
--- Verificar se há service_executions que começaram antes do workflow_execution
+-- Check for service_executions that started before the
+-- workflow_execution
 SELECT 'temporal_consistency_se_we' as validacao,
        se.se_id,
        se.start_time as se_start,
@@ -158,7 +165,7 @@ WHERE se.start_time < we.start_time
 ORDER BY se.se_id
 LIMIT 10;
 
--- Verificar se há timestamps no futuro
+-- Check for timestamps in the future
 SELECT 'future_timestamps' as validacao,
        'workflow_execution' as tabela,
        COUNT(*) as registros_futuros
@@ -172,10 +179,10 @@ FROM service_execution
 WHERE start_time > NOW() OR end_time > NOW();
 
 -- =====================================================================
--- 6. VALIDAÇÃO DE ENCODING E CARACTERES ESPECIAIS
+-- 6. VALIDATION OF ENCODING AND SPECIAL CHARACTERS
 -- =====================================================================
 
--- Verificar se há caracteres não-UTF8 ou problemas de encoding
+-- Check for non-UTF8 characters or encoding problems
 SELECT 'encoding_issues' as validacao,
        'workflow' as tabela,
        COUNT(*) as registros_com_problema
@@ -190,10 +197,10 @@ FROM file
 WHERE file_name != convert_from(convert_to(file_name, 'UTF8'), 'UTF8');
 
 -- =====================================================================
--- 7. ANÁLISE DE COMPLETUDE DOS DADOS
+-- 7. ANALYSIS OF DATA COMPLETENESS
 -- =====================================================================
 
--- Verificar percentual de campos nulos em campos opcionais importantes
+-- Check the percentage of null values in important optional fields
 SELECT 'data_completeness' as analise,
        'service_execution' as tabela,
        COUNT(*) as total_registros,
@@ -219,10 +226,10 @@ SELECT 'data_completeness' as analise,
 FROM file;
 
 -- =====================================================================
--- 8. VALIDAÇÃO DE PERFORMANCE (ÍNDICES)
+-- 8. PERFORMANCE VALIDATION (INDEXES)
 -- =====================================================================
 
--- Verificar se todos os índices esperados existem
+-- Check that all expected indexes exist
 SELECT 'index_validation' as validacao,
        schemaname,
        tablename,
@@ -233,10 +240,11 @@ WHERE schemaname = 'public'
 ORDER BY tablename, indexname;
 
 -- =====================================================================
--- 9. QUERIES DE STRESS TEST PARA PERFORMANCE
+-- 9. STRESS TEST QUERIES FOR PERFORMANCE
 -- =====================================================================
 
--- Query que usa vários índices - deve ter performance similar em ambas as instâncias
+-- Query that uses several indexes - it must have similar performance
+-- on both instances
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT se.se_id, se.duration, we.execution_tag, wa.activity_name, f.file_name
 FROM service_execution se
@@ -251,10 +259,10 @@ ORDER BY se.start_time DESC
 LIMIT 100;
 
 -- =====================================================================
--- INSTRUÇÕES ADICIONAIS:
+-- ADDITIONAL INSTRUCTIONS:
 -- 
--- 1. Execute estas queries após as queries básicas
--- 2. Foque especialmente nos resultados que mostram inconsistências
--- 3. Se alguma validação retorna registros, investigue mais profundamente
--- 4. As queries de EXPLAIN devem ter planos similares (mas não idênticos)
+-- 1. Run these queries after the basic queries
+-- 2. Focus especially on the results that show inconsistencies
+-- 3. If any validation returns rows, investigate more deeply
+-- 4. The EXPLAIN queries must have similar (but not identical) plans
 -- =====================================================================

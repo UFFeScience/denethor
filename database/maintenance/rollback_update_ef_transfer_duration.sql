@@ -1,11 +1,11 @@
--- service execution atualizados
+-- updated service executions
 select * from service_execution se
 where 
 (se.updated_consumed_duration = true and original_values is null ) 
 OR 
 (se.updated_consumed_duration = false and original_values is not null and consumed_files_transfer_duration <> 0)
 ;
--- zero registros
+-- zero rows
 
 
 select ef.* from service_execution se
@@ -15,13 +15,13 @@ where (se.updated_consumed_duration = false and
 		ef.transfer_duration <> 0 and
 		ef.transfer_type = 'consumed')
 ;
--- zero registros
+-- zero rows
 
 
--- backup com os dados pós ajuste usando normalized time de file_metrics
+-- backup with the post-adjustment data using normalized time from file_metrics
 create table execution_file_08_05_2025 as select * from execution_file;
 
---backup de service executiona com os dados pós ajuste usando normalized time de file_metrics
+--backup of service_execution with the post-adjustment data using normalized time from file_metrics
 create table service_execution_08_05_2025 as select * from service_execution;
 
 
@@ -32,10 +32,10 @@ where (se.updated_consumed_duration = true and
 		se.activity_id = 3 and
 		ef.transfer_duration <> 0 and
 		ef.transfer_type = 'consumed')
-; --645.820 registros atualizados por essa query
+; --645,820 rows updated by this query
 
 
---update para setar transfer_duration para zero novamente
+--update to set transfer_duration back to zero
 update execution_file set transfer_duration = 0
 where ef_id in (
 	select ef.ef_id 
@@ -53,8 +53,8 @@ where ef_id in (
 ;
 
 
---update para retornar os valores originais de duration, billed duration e consumed_files_duration,
--- assim como os campos marcadores
+--update to restore the original values of duration, billed duration and consumed_files_duration,
+-- as well as the marker fields
 update service_execution se set
 duration = t.original_duration,
 updated_duration = FALSE,

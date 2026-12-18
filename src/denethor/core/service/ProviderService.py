@@ -23,7 +23,8 @@ class ProviderService:
                 provider_conf_model = ProviderConfiguration(
                     provider=provider_db,
                     timeout=conf["timeout"],
-                    cpu=conf["cpu"],
+                    # run metadata files written before workflow_spec.json name this key "cpu"
+                    vcpu=conf["vcpu"] if "vcpu" in conf else conf["cpu"],
                     memory_mb=conf["memory_mb"],
                     storage_mb=conf["storage_mb"],
                 )
