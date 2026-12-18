@@ -3,6 +3,7 @@ from pathlib import Path
 from denethor import constants as const
 from denethor.executor import workflow_executor as dexec
 from denethor.utils import utils as du, file_utils as dfu
+from denethor.utils.workflow_spec import load_workflow_spec
 from run_workflow_utils import *
 # from denethor.core.service import *
 # from denethor.provenance import provenance_importer as dprov
@@ -14,18 +15,10 @@ project_root = Path(__file__).resolve().parent.parent
 os.chdir(project_root)
 
 conf_path = os.path.join(project_root, "conf")
-# Load JSON files
-with open(os.path.join(conf_path, "provider.json"), "r") as f:
-    provider_info = json.load(f)
-
-with open(os.path.join(conf_path, "workflow.json"), "r") as f:
-    workflow_info = json.load(f)
-
-with open(os.path.join(conf_path, "workflow_steps.json"), "r") as f:
-    workflow_steps = json.load(f)
-
-with open(os.path.join(conf_path, "statistics.json"), "r") as f:
-    statistics_info = json.load(f)
+# Load the workflow specification
+workflow_info, workflow_steps, statistics_info, provider_info = load_workflow_spec(
+    os.path.join(conf_path, "workflow_spec.json")
+)
 
 # Load the environment configuration
 env_properties = du.load_properties(os.path.join(conf_path, "env.properties"))

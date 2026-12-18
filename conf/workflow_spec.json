@@ -1,0 +1,108 @@
+{
+    "workflow": {
+        "name": "AWS Lambda Evaluation",
+        "description": "Performance Evaluation of Lambda Functions in AWS"
+    },
+    "activities": [
+        {
+            "activity": "tree_constructor",
+            "description": "Constructing Phylogenetic Trees from Protein Sequences",
+            "provider": "aws_lambda",
+            "memory": 128,
+            "strategy": "for_each_input",
+            "data_params": {
+                "input_files_path": "resources/data/full_dataset",
+                "input_files_list": ["ORTHOMCL1", "ORTHOMCL256"],
+                "param_in": "input_files",
+                "param_out": "tree_files"
+            },
+            "statistics": [
+                {"log_key": "Duration", "attribute": "tree_duration", "type": "float",
+                 "description": "Execution time of the tree construction activity"}
+            ]
+        },
+        {
+            "activity": "subtree_constructor",
+            "description": "Generating Subtrees from Main Trees",
+            "provider": "aws_lambda",
+            "memory": 128,
+            "strategy": "for_each_input",
+            "data_params": {
+                "param_in": "tree_files",
+                "param_out": "subtree_files"
+            },
+            "statistics": [
+                {"log_key": "Duration", "attribute": "subtree_duration", "type": "float",
+                 "description": "Execution time of the subtree creation activity"}
+            ]
+        },
+        {
+            "activity": "maf_database_creator",
+            "description": "Creating MAF Databases from Subtrees (Subtree Pair Frequency Matrix)",
+            "provider": "aws_lambda",
+            "memory": 128,
+            "strategy": "for_each_input",
+            "data_params": {
+                "param_in": "subtree_files",
+                "param_out": "intermediate_mafdb_files"
+            },
+            "statistics": [
+                {"log_key": "InputSubtrees", "attribute": "input_subtrees", "type": "string",
+                 "description": "Subtrees used as input for the MAF database creation activity"},
+                {"log_key": "Duration", "attribute": "maf_db_creator_duration", "type": "float",
+                 "description": "Execution time of the MAF database creation activity"}
+            ]
+        },
+        {
+            "activity": "maf_database_aggregator",
+            "description": "Aggregating MAF Databases",
+            "provider": "aws_lambda",
+            "memory": 128,
+            "strategy": "for_all_inputs",
+            "data_params": {
+                "param_in": "intermediate_mafdb_files",
+                "param_out": "final_mafdb_file"
+            },
+            "statistics": [
+                {"log_key": "MaxMaf", "attribute": "max_maf", "type": "integer",
+                 "description": "Max MAF value found during input file processing"},
+                {"log_key": "MafDatabase", "attribute": "maf_database", "type": "string",
+                 "description": "Value of the \"maf_database\" dictionary obtained at the end of the activity"},
+                {"log_key": "Duration", "attribute": "maf_db_aggregator_duration", "type": "float",
+                 "description": "Execution time of the MAF database aggregation activity"}
+            ]
+        }
+    ],
+    "statistics": [
+        {"log_key": "Duration", "attribute": "duration", "type": "float"},
+        {"log_key": "Billed Duration", "attribute": "billed_duration", "type": "float"},
+        {"log_key": "Memory Size", "attribute": "memory_size", "type": "integer"},
+        {"log_key": "Max Memory Used", "attribute": "max_memory_used", "type": "integer"},
+        {"log_key": "Init Duration", "attribute": "init_duration", "type": "float"}
+    ],
+    "providers": [
+        {
+            "provider_name": "AWS Lambda",
+            "provider_tag": "aws_lambda",
+            "configurations": [
+                {"memory_mb": 128, "vcpu": 0.072, "timeout": 900, "storage_mb": 512},
+                {"memory_mb": 256, "vcpu": 0.145, "timeout": 900, "storage_mb": 512},
+                {"memory_mb": 512, "vcpu": 0.289, "timeout": 900, "storage_mb": 512},
+                {"memory_mb": 1024, "vcpu": 0.579, "timeout": 900, "storage_mb": 512},
+                {"memory_mb": 2048, "vcpu": 1.158, "timeout": 900, "storage_mb": 512}
+            ]
+        },
+        {
+            "provider_name": "AWS EC2",
+            "provider_tag": "aws_ec2",
+            "configurations": [
+                {"memory_mb": 1024, "vcpu": 1, "timeout": 0, "storage_mb": 8192}
+            ]
+        },
+        {
+            "provider_name": "Local",
+            "provider_tag": "local",
+            "configurations": []
+        }
+    ]
+}
