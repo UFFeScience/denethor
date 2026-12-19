@@ -55,6 +55,14 @@ def test_activation_lens_to_a_file(seeded, run, tmp_path):
     assert len(list(document.get_records())) == 4 + 1 + 1 + 3 + 1 + 3 + 1
 
 
+def test_detailed_writes_one_activity_per_activation(seeded, run):
+    summary = run("--execution", 1, "--format", "json")
+    detailed = run("--execution", 1, "--format", "json", "--detailed")
+    assert summary.returncode == 0 and detailed.returncode == 0, summary.stderr + detailed.stderr
+    activities = [len(json.loads(result.stdout)["activity"]) for result in (summary, detailed)]
+    assert activities[0] < activities[1]
+
+
 @pytest.mark.parametrize("fmt", ["xml", "dot", "svg"])
 def test_execution_lens_in_each_format(seeded, run, fmt):
     result = run("--execution", 1, "--format", fmt)
@@ -67,7 +75,7 @@ def test_execution_lens_in_each_format(seeded, run, fmt):
 
 @pytest.mark.parametrize("arguments", [
     (), ("--file", "ORTHOMCL1", "--activation", 1), ("--execution", 1, "--activation", 1),
-    ("--execution", 1, "--format", "png"), ("--execution", 1, "--profile", "full"),
+    ("--execution", 1, "--format", "png"), ("--execution", 1, "--profile", "detailed"),
     ("--file", "ORTHOMCL1", "--execution", 1, "--levels", 0), ("--file", "ORTHOMCL1", "--direction", "up"),
     ("--file", "ORTHOMCL1", "--scope", "all")])
 def test_bad_arguments_are_refused_by_the_parser(seeded, run, arguments):

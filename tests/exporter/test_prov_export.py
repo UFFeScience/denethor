@@ -27,7 +27,7 @@ def _counts(document: ProvDocument) -> dict[str, int]:
     return {name: len(list(document.get_records(kind))) for name, kind in KINDS.items()}
 
 
-def _derivation(load, ref, file, profile="thesis", **lens):
+def _derivation(load, ref, file, profile="summary", **lens):
     return provdoc.build(lineage.derivation(load(ref), file, **lens), profile, derivations=True)
 
 
@@ -76,7 +76,7 @@ def test_full_scope_has_the_rows_of_query_q5(seeded, load, repo_root):
 def test_backward_from_the_final_output_covers_both_inputs(seeded, load):
     selection = lineage.derivation(load(1), seed.FINAL, direction="backward")
     assert selection.scope == "full" and selection.notes      # the output does not belong to a single input
-    counts = provdoc.build(selection, "thesis").counts()
+    counts = provdoc.build(selection, "summary").counts()
     assert counts["entity"] == len(seed.SIZES)
     assert counts["wasDerivedFrom"] == 2 + 3 + 3 + 2 + 1 + 1 + 1     # aggregator, creators, subtrees, trees
     one_level = dict(direction="backward", levels=1)
@@ -111,19 +111,19 @@ def test_activation_lens(seeded, load):
 
 def test_execution_lens(seeded, load):
     selection = lineage.execution(load(seeded.complete))
-    counts = provdoc.build(selection, "thesis", derivations=False).counts()
+    counts = provdoc.build(selection, "summary", derivations=False).counts()
     assert selection.lens == "execution" and counts["activity"] == 4
     assert counts["entity"] == len(seed.SIZES) and counts["wasDerivedFrom"] == 0
     with_derivations = ProvDocument.deserialize(
-        content=provdoc.serialize(provdoc.build(selection, "thesis", derivations=True), "json"), format="json")
+        content=provdoc.serialize(provdoc.build(selection, "summary", derivations=True), "json"), format="json")
     assert _counts(with_derivations)["wasDerivedFrom"] == 1 + 1 + 2 + 1 + 3 + 3 + 2
-    stacked = [n for n in graph.layout(graph.build(selection, "thesis")).nodes if n.stacked]
-    assert {n.label[0] for n in stacked} == {"2 arquivos", "3 arquivos"}
+    stacked = [n for n in graph.layout(graph.build(selection, "summary")).nodes if n.stacked]
+    assert {n.label[0] for n in stacked} == {"2 files", "3 files"}
 
 
 def test_svg_is_well_formed(seeded, load):
     selection = lineage.derivation(load(1), "ORTHOMCL1")
-    svg = graph.to_svg(graph.layout(graph.build(selection, "thesis")), relations={"used", "gen"}, labels=False,
+    svg = graph.to_svg(graph.layout(graph.build(selection, "summary")), relations={"used", "gen"}, labels=False,
                        title=selection.title)
     root = ElementTree.fromstring(svg)
     assert root.tag == "{http://www.w3.org/2000/svg}svg"
@@ -132,7 +132,7 @@ def test_svg_is_well_formed(seeded, load):
 
 
 def test_an_execution_still_running_is_read_again(seeded, load):
-    assert provdoc.build(lineage.execution(load(seeded.running)), "thesis").counts()["activity"] == 1
+    assert provdoc.build(lineage.execution(load(seeded.running)), "summary").counts()["activity"] == 1
     connection = psycopg2.connect(seeded.dsn)
     try:
         with connection.cursor() as cursor:
@@ -146,7 +146,7 @@ def test_an_execution_still_running_is_read_again(seeded, load):
     finally:
         connection.close()
     data = load(seeded.running)
-    assert provdoc.build(lineage.execution(data), "thesis").counts()["activity"] == 2
+    assert provdoc.build(lineage.execution(data), "summary").counts()["activity"] == 2
     assert provdoc.build(lineage.activation(data, se_id), "detailed").counts()["used"] == 1
 
 
@@ -154,8 +154,8 @@ def test_drawing_too_large_is_refused_but_the_document_is_not(seeded, load, monk
     monkeypatch.setattr(graph, "MAX_NODES", 3)
     selection = lineage.derivation(load(1), "ORTHOMCL1")
     with pytest.raises(graph.TooLarge):
-        graph.build(selection, "thesis")
-    assert provdoc.serialize(provdoc.build(selection, "thesis"), "provn").startswith("document")
+        graph.build(selection, "summary")
+    assert provdoc.serialize(provdoc.build(selection, "summary"), "provn").startswith("document")
 
 
 def test_unknown_references(seeded, load):

@@ -7,7 +7,6 @@
 ![AWS Lambda](https://img.shields.io/badge/AWS-Lambda-orange)
 ![Amazon EC2](https://img.shields.io/badge/AWS-EC2-orange)
 ![PostgreSQL](https://img.shields.io/badge/provenance-PostgreSQL-336791)
-<!-- OPEN: DOI badge of the V1.1 release, once the Zenodo record exists. -->
 
 Denethor is developed by the [UFF eScience group](https://github.com/UFFeScience) at the Instituto de Computação, Universidade Federal Fluminense (Brazil).
 
@@ -155,8 +154,6 @@ denethor/
 
 > **Repository size:** the working tree is about 3.7 GB, almost all of it execution logs under `resources/logs/`. Clone with `--depth 1` to skip the history.
 
-<!-- OPEN: recompute the size with database/final_state/ and the CSV export. -->
-
 ## Requirements
 
 - **Operating system:** Linux. The scripts were written on Ubuntu 22.04; EC2 instances use Amazon Linux. A ClustalW binary for Windows is also included.
@@ -215,6 +212,15 @@ Each entry of `activities` describes one activity:
 | `statistics` | The domain statistics that the activity writes to its log: `log_key` (the key in the log line), `attribute` (where the value is stored), `type` (`string`, `integer` or `float`) and `description`. |
 | `active` | Optional; set to `false` to skip the step. |
 
+Each entry of the top-level `statistics` has the same `log_key`, `attribute` and `type` fields. Each entry of `providers` has a `provider_name`, a `provider_tag` (`aws_lambda`, `aws_ec2` or `local`) and a list of `configurations`:
+
+| Field | Meaning |
+| --- | --- |
+| `memory_mb` | Memory of the configuration, in MB. |
+| `vcpu` | vCPUs of the configuration. For AWS Lambda it is the share that corresponds to the memory size (one vCPU at 1,769 MB). |
+| `timeout` | Maximum execution time, in seconds (`0` where it does not apply). |
+| `storage_mb` | Ephemeral storage (AWS Lambda) or disk (Amazon EC2), in MB. |
+
 The run scripts overwrite `provider`, `memory` and `input_files_list` at runtime with the values of each sweep. The run metadata files keep the layout of the archived ones, so runs recorded with earlier configurations can still be imported.
 
 ### Environment variables (`.env`)
@@ -272,10 +278,6 @@ AMI_DESCRIPTION="Denethor AMI"
 ```
 
 `scripts/aws/load_env_vars.sh` checks that all of these are set before any AWS script runs.
-
-> **Before using the shell scripts**, point them at your clone: set `env_file` in `scripts/aws/load_env_vars.sh` and `DENETHOR_DIR` in `scripts/aws/lambda/deploy_layer.sh` (both currently hold absolute paths from the original development machine).
-
-<!-- OPEN: if both scripts are changed to derive the path from their own location, drop this note and the matching limitation. -->
 
 ## Quick start: run the workflow locally
 
@@ -385,9 +387,7 @@ cd scripts/aws/lambda
 ./deploy_lambda_function.sh -f tree_constructor -r sa-east-1 -t 30 -m 128 -a true
 ```
 
-The scripts always use the latest version of both layers. If the function already exists, its code and configuration are updated. Timeouts must be between 30 and 300 seconds.
-
-<!-- OPEN: the published executions used a 900-second timeout (conf/workflow_spec.json and the database), but deploy_lambda_function.sh accepts 30 to 300 s. Either widen the check in the script to 900 s and change the sentence to "between 30 and 900 seconds", or keep the script and add: "The published executions used a 900-second timeout, set in the AWS console." -->
+The scripts always use the latest version of both layers. If the function already exists, its code and configuration are updated. Timeouts must be between 30 and 900 seconds, the Lambda maximum; the published executions used 900.
 
 ### 6. Run the workflow
 
@@ -530,12 +530,10 @@ PYTHONPATH=src python src/export_provenance.py --execution wetag_1745267033712 -
 | Option | Meaning |
 | --- | --- |
 | `--format` | `provn` (default), `json`, `xml`, `dot` or `svg` |
-| `--profile` | `thesis` (default): one PROV activity per activity of the workflow, no attributes; `detailed`: one per activation, with times, sizes and hashes |
+| `--detailed` | One PROV activity per activation, with times, sizes and hashes. Without it, one per activity of the workflow, no attributes |
 | `--direction`, `--levels`, `--scope` | With `--file`: what derives from the file or where it comes from, how many steps to follow (1 to 20, default 10), and whether to follow only the activations that handle the same input (`main`, default) or every activation that consumed a file of the path (`full`) |
 | `--derivations` | With `--execution` alone: also list `wasDerivedFrom` file by file |
 | `--dsn`, `--output` | Database URL (default: the `DENETHOR_DB_*` variables) and output file (default: the terminal) |
-
-<!-- OPEN: (a) the profile name `thesis` is user-facing; consider a neutral name (for example `activity`) before the tag. (b) The titles and notes that the exporter writes are in Portuguese; translate them or say so here. -->
 
 The SVG is drawn by the exporter itself; the DOT output can be rendered with Graphviz (`dot -Tsvg`).
 
@@ -595,9 +593,7 @@ The validator checks header counts against section rows, ID references across se
 
 ## The file_metrics utility
 
-`src/file_metrics/` measures how long it takes to download and upload files of different sizes between S3 and Lambda (`lambda/`) or EC2 (`ec2/`), with its own schema and queries in `src/file_metrics/database/`. `generate_test_files.py` creates test files from 500 KB to 50 MB in `resources/data/test_download_files/`.
-
-<!-- OPEN: generate_test_files.py is at the repository root; move it to src/file_metrics/ or give its path here. -->
+`src/file_metrics/` measures how long it takes to download and upload files of different sizes between S3 and Lambda (`lambda/`) or EC2 (`ec2/`), with its own schema and queries in `src/file_metrics/database/`. `src/file_metrics/generate_test_files.py` creates test files from 500 KB to 50 MB in `resources/data/test_download_files/`.
 
 ## Experiment data in this repository
 
@@ -631,25 +627,20 @@ The 56 tests cover the provenance exporter, its command-line script, the instanc
 | [docs/1_aws_setup.md](docs/1_aws_setup.md) | Installing the AWS CLI and checking your account |
 | [docs/2_aws_bucket.md](docs/2_aws_bucket.md) | Creating the S3 bucket and uploading the dataset |
 | [docs/3_aws_lambda.md](docs/3_aws_lambda.md) | Creating the IAM role, layers and functions by hand |
-| [docs/denethor.md](docs/denethor.md) | Executor and configuration files (describes an earlier version of the workflow) |
 | [docs/instance_file_format.md](docs/instance_file_format.md) | Instance file format, field by field |
 | [docs/vm_pricing_note.md](docs/vm_pricing_note.md) | The VM panel of the instances and its prices |
 | [docs/repository_domains.md](docs/repository_domains.md) | The parts of the repository and how they relate |
 
-<!-- OPEN: docs/denethor.md describes the former configuration files; rewrite it for workflow_spec.json or drop it. docs/4_aws_ec2.md and docs/5_aws_rds.md are empty. -->
-
 ## Known limitations
 
 - The run and import scripts take their parameters (provider, memory sizes, file counts, metadata file) as constants in the scripts rather than on the command line; `src/export_provenance.py` and `src/generate_instances.py` take command-line options.
-- Several shell scripts contain absolute paths from the original development machine; see the note in [Environment variables](#environment-variables-env).
 - The EC2 provider runs the handlers on the machine where the script is started; there is no remote invocation from a separate orchestrator yet.
 - Provenance import supports the `aws_lambda` and `aws_ec2` providers; local runs produce logs and metadata but are not imported.
+- The Lambda functions use the `python3.10` runtime, on which the published executions ran. AWS deprecated it on 31 October 2026 and will block the creation of new functions with it; a new deployment needs a later runtime, which this release has not been tested on.
 
 ## Academic context
 
 Denethor was developed in a doctoral thesis at the Institute of Computing of the Fluminense Federal University (UFF), in the [UFFeScience](https://github.com/UFFeScience) research group, which develops open tools and research for data-intensive science, workflows, and distributed computing. The scheduling instances it generates are the measured instances of the FLEXE+ scheduler ([UFFeScience/flexe_plus](https://github.com/UFFeScience/flexe_plus)).
-
-<!-- OPEN: confirm the link to flexe_plus once that repository is public. -->
 
 ## Citation
 
@@ -688,10 +679,6 @@ If Denethor contributes to your research, please cite the software and the publi
 }
 ```
 
-<!-- OPEN: (a) add the DOI of the V1.1 release (Zenodo) to @software. (b) add the Software Impacts article when it is accepted. (c) confirm the author list of @software with the authors (the article lists Miguel Jehle; the current README does not). -->
-
 ## License
 
-Denethor is released under the [GNU General Public License v3.0](LICENSE).
-
-<!-- OPEN: the repository also distributes data (logs, dumps, CSV, instances). Decide whether the data keep the GPL-3.0 of the repository or get a data license of their own (for example CC BY 4.0), and say so here. -->
+Denethor is released under the [GNU General Public License v3.0](LICENSE). The data produced with it and distributed in this repository (execution logs and run metadata, database dumps, CSV files and scheduling instances) are distributed under the same license. The 201 input FASTA files in `resources/data/full_dataset/` are third-party protein sequences, redistributed as obtained under the terms of their original sources.

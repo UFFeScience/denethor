@@ -3,8 +3,8 @@
 # Load environment variables
 source ../load_env_vars.sh
 
-# Define global variables
-DENETHOR_DIR="/home/marcello/Documents/denethor"
+# Repository root, three levels above this script
+DENETHOR_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 
 # Store the current working directory
 ORIGINAL_DIR=$(pwd)
@@ -25,7 +25,7 @@ deploy_layer() {
     local ADDITIONAL_RESOURCES=${ADDITIONAL_RESOURCES_MAP[$LAYER_NAME]}
 
     # Change to the required directory
-    cd $DENETHOR_DIR || { echo "Error: Cannot change to required directory $DENETHOR_DIR"; exit 1; }
+    cd "$DENETHOR_DIR" || { echo "Error: Cannot change to required directory $DENETHOR_DIR"; exit 1; }
 
     # Remove existing lambda layer directory
     rm -Rf $BASE_PATH/$LAYER_NAME/
@@ -48,10 +48,10 @@ deploy_layer() {
     zip -r ${LAYER_NAME}.zip python
 
     # Publish the lambda layer to AWS
-    aws lambda publish-layer-version --layer-name $LAYER_NAME --zip-file fileb://${LAYER_NAME}.zip --compatible-runtimes $PYTHON_RUNTIME --region $aws_region
+    aws lambda publish-layer-version --layer-name $LAYER_NAME --zip-file fileb://${LAYER_NAME}.zip --compatible-runtimes $PYTHON_RUNTIME --region $AWS_REGION
 
     # Return to the original directory
-    cd $ORIGINAL_DIR
+    cd "$ORIGINAL_DIR"
 }
 
 # Menu options

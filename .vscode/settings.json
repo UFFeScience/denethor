@@ -1,16 +1,8 @@
 {
-    "python.testing.unittestEnabled": true,
-    "python.testing.unittestArgs": [
-        "-v",
-        "-s",
-        "./aws-log-manager/tests",
-        "-p",
-        "*test*.py"
-    ],
-
-    "python.testing.pytestEnabled": false,
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestEnabled": true,
     "python.testing.pytestArgs": [
-        "./aws-log-manager/tests"
+        "tests"
     ],
 
     "python.analysis.extraPaths": ["${workspaceFolder}/src"]

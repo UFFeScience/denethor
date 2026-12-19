@@ -40,10 +40,10 @@ def parse_args():
     )
     parser.add_argument("--format", choices=FORMATS, default="provn", help="document format (default: provn)")
     parser.add_argument(
-        "--profile",
-        choices=("thesis", "detailed"),
-        help="thesis (default): one PROV activity per activity of the workflow, no attributes; "
-        "detailed: one per activation, with times, sizes and hashes",
+        "--detailed",
+        action="store_true",
+        help="one PROV activity per activation, with times, sizes and hashes (default: one per activity of the "
+        "workflow, no attributes)",
     )
     parser.add_argument(
         "--direction",
@@ -127,8 +127,12 @@ def select(conn, args) -> tuple[lineage.Selection, str]:
         )
         if selection is None:
             sys.exit(f"file {args.file!r} is not used in execution {execution!r}")
-        return selection, args.profile or "thesis"
-    return lineage.execution(data), args.profile or "thesis"
+        return selection, profile_of(args)
+    return lineage.execution(data), profile_of(args)
+
+
+def profile_of(args) -> str:
+    return "detailed" if args.detailed else "summary"
 
 
 def render(selection: lineage.Selection, profile: str, args) -> str:

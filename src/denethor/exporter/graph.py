@@ -92,11 +92,11 @@ def _agent(sel: Selection, profile: str) -> Node:
                                        "timeout": data.timeout})
 
 
-def build(sel: Selection, profile: str = "thesis") -> Graph:
+def build(sel: Selection, profile: str = "summary") -> Graph:
     """Nodes and edges of a selection (not yet positioned)."""
     graph = _summary(sel, profile) if sel.lens == "execution" else _files(sel, profile)
     if len(graph.nodes) > MAX_NODES:
-        raise TooLarge(f"{len(graph.nodes)} nós")
+        raise TooLarge(f"{len(graph.nodes)} nodes")
     graph.notes = list(sel.notes) + graph.notes
     return graph
 
@@ -116,10 +116,10 @@ def _files(sel: Selection, profile: str) -> Graph:
     members: dict[str, list[int]] = {}
     for se_id in sel.activations:
         node = data.activations[se_id]
-        key = f"a{node.activity_id}" if profile == "thesis" else f"s{se_id}"
+        key = f"a{node.activity_id}" if profile == "summary" else f"s{se_id}"
         members.setdefault(key, []).append(se_id)
         if key not in nodes:
-            label = [node.activity] if profile == "thesis" else [node.activity,
+            label = [node.activity] if profile == "summary" else [node.activity,
                                                                  f"{node.short_id} · {_duration(node.duration_ms)}"]
             nodes[key] = Node(key, "activity", label, {"type": "activation", "se_id": se_id, "activity": node.activity,
                                                        "prov_id": activity_id(sel, se_id, profile)})
@@ -133,14 +133,14 @@ def _files(sel: Selection, profile: str) -> Graph:
         others = sel.off_path(se_id) if profile == "detailed" else []
         if others:
             stack = f"o{se_id}"
-            nodes[stack] = Node(stack, "entity", [f"+ {len(others)} arquivos", "de outras entradas"],
+            nodes[stack] = Node(stack, "entity", [f"+ {len(others)} files", "of other inputs"],
                                 {"type": "files", "count": len(others),
                                  "names": [data.files[f].display for f in others[:40]]}, stacked=True)
             link(key, stack, "used", f" × {len(others)}")
-    if profile == "thesis":
+    if profile == "summary":
         for key, se_ids in members.items():
             if len(se_ids) > 1:
-                nodes[key].label.append(f"{len(se_ids)} ativações")
+                nodes[key].label.append(f"{len(se_ids)} activations")
                 nodes[key].ref = {"type": "activity", "activity": nodes[key].ref["activity"], "se_ids": se_ids,
                                   "prov_id": nodes[key].ref["prov_id"]}
     graph = Graph(list(nodes.values()) + [agent], list(edges.values()))
@@ -162,7 +162,7 @@ def _collapse(graph: Graph) -> None:
             groups.setdefault(frozenset(neighbours.get(n.id, set())), []).append(n)
     for index, group in enumerate(g for g in groups.values() if len(g) > COLLAPSE_OVER):
         ids = {n.id for n in group}
-        stack = Node(f"g{index}", "entity", [f"{len(group)} arquivos"],
+        stack = Node(f"g{index}", "entity", [f"{len(group)} files"],
                      {"type": "files", "count": len(group), "names": [n.ref["display_name"] for n in group[:40]]},
                      stacked=True)
         position = graph.nodes.index(group[0])
@@ -195,7 +195,7 @@ def _summary(sel: Selection, profile: str) -> Graph:
         files = sets[key]
         if len(files) == 1:
             return Node(f"set{key}", "entity", split_name(data.files[files[0]].display), _file_ref(sel, files[0]))
-        label = [f"{len(files)} arquivos", "de entrada" if key == 0 else f"de {names[key]}"]
+        label = [f"{len(files)} files", "workflow input" if key == 0 else f"from {names[key]}"]
         return Node(f"set{key}", "entity", label,
                     {"type": "files", "count": len(files), "names": [data.files[f].display for f in files[:40]]},
                     stacked=True)
@@ -204,7 +204,7 @@ def _summary(sel: Selection, profile: str) -> Graph:
     edges: list[Edge] = []
     for key in sorted(by_activity):
         se_ids = by_activity[key]
-        count = f"{len(se_ids)} {'ativação' if len(se_ids) == 1 else 'ativações'}"
+        count = f"{len(se_ids)} {'activation' if len(se_ids) == 1 else 'activations'}"
         nodes.append(Node(f"a{key}", "activity", [names[key], count],
                           {"type": "activity", "activity": names[key], "se_ids": se_ids, "prov_id": names[key]}))
         consumed: dict[int, set[int]] = {}

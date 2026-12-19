@@ -1,7 +1,8 @@
 #!/bin/bash
 
 
-env_file="/home/marcello/Documents/denethor/.env"
+# The .env file is in the repository root, two levels above this script.
+env_file="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.env"
 
 # Lista das variáveis obrigatórias
 required_vars=(
@@ -58,7 +59,7 @@ print_vars() {
 }
 
 echo "Loading environment variables... ${env_file}"
-source ${env_file}
+source "${env_file}"
 
 # Final check if any required environment variable is empty or undefined
 missing_vars=()

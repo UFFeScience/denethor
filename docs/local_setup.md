@@ -1,6 +1,6 @@
 # Local Environment Setup for Workflow Execution
 
-To execute the workflow on the local machine, it is necessary to have `Python 3.11` and the package manager `Pip` installed. In addition, the [ClustalW](http://www.clustal.org/clustal2/)   software must be installed. All these steps have been described in the [README.md](../README.md) file.
+To execute the workflow on the local machine, it is necessary to have `Python 3.10` and the package manager `Pip` installed. In addition, the [ClustalW](http://www.clustal.org/clustal2/)   software must be installed. All these steps have been described in the [README.md](../README.md) file.
 
 From this point on, the instructions assume that the project has already been cloned from the git repository and that the environment is already set up.
 
@@ -54,4 +54,4 @@ This guide provides an overview of the workflow for constructing phylogenetic tr
 
 ## License
 
-This project is licensed under the [MIT License](https://opensource.org/licenses/MIT).
+This project is licensed under the [GNU General Public License v3.0](../LICENSE).

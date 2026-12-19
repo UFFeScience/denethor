@@ -228,7 +228,7 @@ def derivation(data: ExecutionData, file_name: str, *, direction: str = "forward
         requests = data.stages.chain_of(start.name)
         if requests is None:
             scope = "full"
-            notes.append("O arquivo não pertence a uma única entrada; mostrando todas as ativações do caminho.")
+            notes.append("The file does not belong to a single input; showing every activation of the path.")
         else:
             chain = {a.se_id for a in data.activations.values() if a.request_id in requests}
     included: set[int] = set()
@@ -261,8 +261,8 @@ def derivation(data: ExecutionData, file_name: str, *, direction: str = "forward
             break
     if direction == "backward":
         path.reverse()
-    what = "Derivados de" if direction == "forward" else "Origem de"
-    return Selection(data, "derivation", scope, f"{what} {start.display} em {data.tag}",
+    what = "Derived from" if direction == "forward" else "Origin of"
+    return Selection(data, "derivation", scope, f"{what} {start.display} in {data.tag}",
                      _flow_order(data, included), path, notes)
 
 
@@ -272,14 +272,14 @@ def activation(data: ExecutionData, se_id: int) -> Selection | None:
     if node is None:
         return None
     files = list(dict.fromkeys(node.consumed + node.produced))
-    return Selection(data, "activation", "full", f"Ativação {node.activity} {node.short_id} em {data.tag}",
+    return Selection(data, "activation", "full", f"Activation {node.activity} {node.short_id} in {data.tag}",
                      [se_id], files)
 
 
 def execution(data: ExecutionData) -> Selection:
     """The whole execution: every activation and every file."""
     files = list(dict.fromkeys(f for a in data.activations.values() for f in a.consumed + a.produced))
-    return Selection(data, "execution", "full", f"Execução {data.tag}", list(data.activations), files)
+    return Selection(data, "execution", "full", f"Execution {data.tag}", list(data.activations), files)
 
 
 def describe(sel: Selection) -> dict[str, Any]:

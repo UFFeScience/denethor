@@ -1,8 +1,9 @@
 
 import os
+from pathlib import Path
 
-# O diretório onde os arquivos serão criados.
-output_dir = "resources/data/test_download_files"
+# O diretório onde os arquivos serão criados (a partir da raiz do repositório).
+output_dir = str(Path(__file__).resolve().parents[2] / "resources" / "data" / "test_download_files")
 
 # Os tamanhos dos arquivos a serem criados, em bytes.
 sizes = {

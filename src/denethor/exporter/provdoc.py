@@ -2,7 +2,7 @@
 
 Two profiles:
 
-``thesis``    activities of the workflow as PROV activities, the provider as agent, no attributes: the document
+``summary``   activities of the workflow as PROV activities, the provider as agent, no attributes: the document
               of the provenance graph shown for the derivation path of one input file;
 ``detailed``  one PROV activity per activation, with start and end, the provider configuration as agent and the
               size, hash and path of each file.
@@ -48,17 +48,17 @@ class ProvModel:
 
 def activity_id(sel: Selection, se_id: int, profile: str) -> str:
     node = sel.data.activations[se_id]
-    return node.activity if profile == "thesis" else f"{node.activity}_{node.short_id}"
+    return node.activity if profile == "summary" else f"{node.activity}_{node.short_id}"
 
 
 def agent_id(sel: Selection, profile: str) -> str:
     data = sel.data
-    if profile == "thesis" or data.provider_tag != "aws_lambda":
+    if profile == "summary" or data.provider_tag != "aws_lambda":
         return data.provider_tag
     return f"{data.provider_tag}_{data.memory_mb}"
 
 
-def build(sel: Selection, profile: str = "thesis", *, derivations: bool = True) -> ProvModel:
+def build(sel: Selection, profile: str = "summary", *, derivations: bool = True) -> ProvModel:
     data, model = sel.data, ProvModel()
     detailed = profile == "detailed"
     name = lambda file_id: data.files[file_id].display                           # noqa: E731
@@ -84,8 +84,8 @@ def build(sel: Selection, profile: str = "thesis", *, derivations: bool = True) 
     count_derived = sum(len(sel.on_path(a, "produced")) * len(sel.on_path(a, "consumed")) for a in sel.activations)
     if derivations and count_derived > MAX_DERIVATIONS:
         derivations = False
-        model.notes.append(f"wasDerivedFrom omitido: seriam {count_derived} declarações. "
-                           "Use a lente de derivação de um arquivo para obtê-las.")
+        model.notes.append(f"wasDerivedFrom omitted: there would be {count_derived} statements. "
+                           "Use the derivation lens of a file to get them.")
     for se_id in sel.activations:
         node = data.activations[se_id]
         act = activity_id(sel, se_id, profile)

@@ -31,7 +31,7 @@ usage() {
     echo "Usage: $0 -f function_name -r region -t timeout -m memory_size [-a append_memory]"
     echo "  -f function_name: ${LAMBDA_FUNCTION_NAMES[@]}"
     echo "  -r region: AWS region (default: $AWS_REGION)"
-    echo "  -t timeout: integer between 30 and 300"
+    echo "  -t timeout: integer between 30 and 900"
     echo "  -m memory_size: ${LAMBDA_MEMORY_SIZES[@]}"
     echo "  -a append_memory: boolean to append memory size to function name"
     exit 1
@@ -54,7 +54,7 @@ validate_region() {
 
 # Function to validate timeout
 validate_timeout() {
-    if [[ ! "$1" =~ ^[0-9]+$ ]] || [ "$1" -lt 30 ] || [ "$1" -gt 300 ]; then
+    if [[ ! "$1" =~ ^[0-9]+$ ]] || [ "$1" -lt 30 ] || [ "$1" -gt 900 ]; then
         echo "Invalid timeout: $1" >&2
         usage
     fi
