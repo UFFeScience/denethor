@@ -1,26 +1,26 @@
 #!/bin/bash
 
-# Carrega variáveis de ambiente
+# Load environment variables
 source ../../../scripts/aws/load_env_vars.sh
 
-# Recupera DNS público da instância
+# Get the public DNS of the instance
 instance_dns=$(aws ec2 describe-instances --instance-ids "$EC2_INSTANCE_ID" \
   --query "Reservations[0].Instances[0].PublicDnsName" --output text)
 
 if [ -z "$instance_dns" ]; then
-  echo "Não foi possível obter o DNS da instância."
+  echo "Could not get the DNS of the instance."
   exit 1
 fi
 
-echo "Conectando na instância: $instance_dns"
+echo "Connecting to the instance: $instance_dns"
 
-# Cria diretório file_metrics na home do usuário remoto, se não existir
+# Create the file_metrics directory in the home of the remote user, if it does not exist
 ssh -i "$KEY_PATH" "$EC2_USER@$instance_dns" "mkdir -p ~/file_metrics"
 
-# Copia o arquivo file_metrics_ec2.py para a instância
+# Copy file_metrics_ec2.py to the instance
 scp -i "$KEY_PATH" file_metrics_ec2.py "$EC2_USER@$instance_dns:~/file_metrics/file_metrics.py"
 
-echo "Arquivo file_metrics.py copiado para a instância EC2."
+echo "file_metrics.py copied to the EC2 instance."
 
 REMOTE_OUTPUT_DIR="~/file_metrics/"
 LOCAL_OUTPUT_DIR="logs"
@@ -29,34 +29,34 @@ LOCAL_OUTPUT_DIR="logs"
 # S3_PREFIX=subtree/
 S3_PREFIX=$DENETHOR_S3_FULL_DATASET
 
-# Cria o diretório de saída remoto e executa o script
-echo "Executando o script file_metrics.py na instância EC2..."
+# Create the remote output directory and run the script
+echo "Running file_metrics.py on the EC2 instance..."
 ssh -t -i "$KEY_PATH" "$EC2_USER@$instance_dns" "mkdir -p $REMOTE_OUTPUT_DIR && python3 -u ~/file_metrics/file_metrics.py $DENETHOR_S3_BUCKET $S3_PREFIX $REMOTE_OUTPUT_DIR"
 
 if [ $? -ne 0 ]; then
-  echo "A execução do script na instância EC2 falhou."
+  echo "The script failed on the EC2 instance."
   exit 1
 fi
 
-echo "Execução concluída. Copiando o relatório para a máquina local..."
+echo "Run completed. Copying the report to the local machine..."
 
-# Encontra o relatório mais recente na instância remota
+# Find the most recent report on the remote instance
 latest_report=$(ssh -i "$KEY_PATH" "$EC2_USER@$instance_dns" "ls -t $REMOTE_OUTPUT_DIR/download_report_*.json | head -n 1")
 
 if [ -z "$latest_report" ]; then
-  echo "Nenhum arquivo de relatório encontrado na instância."
+  echo "No report file found on the instance."
   exit 1
 fi
 
-# Cria o diretório de saída local, se não existir
+# Create the local output directory, if it does not exist
 mkdir -p "$LOCAL_OUTPUT_DIR"
 
-# Copia o arquivo de relatório para o diretório local
+# Copy the report file to the local directory
 scp -i "$KEY_PATH" "$EC2_USER@$instance_dns:$latest_report" "$LOCAL_OUTPUT_DIR"
 
 if [ $? -eq 0 ]; then
-  echo "Relatório copiado com sucesso para $LOCAL_OUTPUT_DIR"
+  echo "Report copied to $LOCAL_OUTPUT_DIR"
 else
-  echo "Falha ao copiar o relatório."
+  echo "Could not copy the report."
   exit 1
 fi

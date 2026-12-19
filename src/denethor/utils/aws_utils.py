@@ -29,10 +29,10 @@ def handle_consumed_files(request_id: str,
         file_path_s3_full = os.path.join(s3_key, file_name)
         
         if provider == const.AWS_LAMBDA:
-            # TODO: avaliar se essa solução é definitiva
-            # Passar um parâmetro de local cache? Acho melhor a ideia do zip...
-            # se o arquivo estiver disponível localmente, não fazer o download,
-            # mas copiar para o file_path_local
+            # TODO: decide whether this solution is final
+            # Pass a local-cache parameter? The zip idea seems better...
+            # if the file is available locally, do not download it,
+            # but copy it to file_path_local
             # file_subtree = os.path.join("subtree_files", file_name)  
             # if os.path.exists(file_subtree):
             #     os.system(f"cp {file_subtree} {file_path_local_full}")
@@ -78,7 +78,7 @@ def download_single_file_from_s3(file_name: str,
     
     validade_required_params(file_name, file_path, s3_bucket)
     
-    # dependendo da forma que a requisição é feita, o nome do arquivo pode já estar incluso na s3_key
+    # depending on how the request is made, the file name may already be included in s3_key
     if not s3_key.endswith(file_name):
         s3_key = os.path.join(s3_key, file_name)
 

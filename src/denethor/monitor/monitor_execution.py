@@ -26,7 +26,7 @@ def monitor_lambda_execution(params):
         raise ValueError(f'No requests to monitor for function {activity_name}')
 
     lambda_client = boto3.client('lambda')
-    completed_requests = {}  # Dicionário para armazenar o estado dos requests
+    completed_requests = {}  # State of each request
 
     datasets = params.get('datasets')
 

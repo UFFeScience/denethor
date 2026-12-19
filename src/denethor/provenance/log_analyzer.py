@@ -1,11 +1,8 @@
-import json, os, re
-
 from denethor.core.model import *
 from denethor.core.service import *
 from denethor.core.repository import *
 from . import log_parser as parser
-from denethor.utils import utils as du, log_utils as dlu
-from denethor import constants as const
+from denethor.utils import log_utils as dlu
 
 
 def extract_and_persist_log_data(
@@ -13,36 +10,42 @@ def extract_and_persist_log_data(
     workflow_execution: WorkflowExecution,
     activity_name: str,
     memory: int,
-    log_file: str,
+    log_data: list,
     statistics_dict: dict,
-) -> None:
+) -> tuple[int, int]:
     """
-    Extracts and persists the log data from the log file to the database.
+    Extracts the activations of one activity from its log events and records those that are not recorded yet.
+
+    An activation is identified by its request id within the workflow execution. One that is already recorded is
+    left as it is: its row, transfers and statistics are not rewritten. A new activation is written in a
+    transaction of its own (row, files, transfers and statistics), committed when it is complete; an error rolls
+    back that activation and is raised, and the activations committed before it stay.
 
     Args:
         - provider: The provider object persisted in the database.
         - workflow_execution: The workflow execution object persisted in the database.
         - activity_name (str): The activity name (e.g., 'tree_constructor').
         - memory (int): The memory size of the Lambda function.
-        - log_file (str): The name of the log file.
+        - log_data (list): The log events of the activity, in the CloudWatch layout.
         - statistics_dict (dict): Information about the statistics.
 
     Raises:
-        ValueError: If the activity is not found in the workflow activities JSON file.
+        ValueError: If the activity, the configuration or a statistic is not found in the database.
 
     Returns:
-        None
+        tuple: (activations imported, activations already recorded).
     """
 
-    # Retrieving the provider, workflow, activity and configuration from the database and checking if they exist
+    # Retrieving the activity and configuration from the database and checking if they exist
     activity = workflow_activity_service.get_by_name_and_workflow(
         activity_name, workflow_execution.workflow
     )
 
     provider_conf = provider_conf_service.get_by_provider_and_memory(provider, memory)
 
-    with open(log_file) as f:
-        log_data = json.load(f)
+    recorded = service_execution_repo.request_ids_of_execution(workflow_execution.we_id)
+    statistics_by_name = {}
+    imported = present = 0
 
     # Filters and organizes log records by RequestId
     logs_by_request = dlu.group_logs_by_request(log_data)
@@ -50,6 +53,10 @@ def extract_and_persist_log_data(
     # Iterating over the set of logs for a request_id
     # Each set represents a complete execution of the activity for a set of input files (i.e., a task)
     for request_id, logs in logs_by_request.items():
+
+        if request_id in recorded:
+            present += 1
+            continue
 
         print(
             f"\n------------------------------------------------------------------------------------"
@@ -78,40 +85,50 @@ def extract_and_persist_log_data(
             f">>>> Saving Execution info of {activity_name} | RequestId: {request_id} to Database"
         )
 
-        # verificar se os registros presentes no Log já estão cadastrados na base
-        # caso positivo -> apenas recupera o registro
-        # caso negativo -> realiza a inclusão e retorna o novo registro
-        service_execution_db, se_created = service_execution_repo.get_or_create(
-            service_execution
-        )
-        print(
-            f'{">>>>>> Saving" if se_created else "Retrieving"} Service Execution info: [{service_execution_db.se_id}]={activity.activity_name} ({service_execution_db.duration} ms)'
-        )
-
-        # Process execution files in batch
-        execution_file_service.process_execution_files_in_batch(
-            service_execution.execution_files, service_execution_db
-        )
-
-        # para a execução da função verificamos se existem estatísticas adicionais para armazenar
-        for exec_stat in service_execution.execution_statistics:
-            # nesse ponto assumimos que a estatística já foi incluída no banco de dados
-            statistics_db = statistics_repo.get_by_name(
-                exec_stat.statistics.statistics_name
+        try:
+            service_execution_db, se_created = service_execution_repo.get_or_create(
+                service_execution
             )
-            if not statistics_db:
-                raise ValueError(
-                    f"Statistics {exec_stat.statistics.name} not found in Database!"
-                )
-            exec_stat.statistics = statistics_db
-            exec_stat.service_execution = service_execution_db
-            exec_stat_db, es_created = execution_statistics_repo.get_or_create(
-                exec_stat
-            )
+            if not se_created:
+                # Recorded by another import since the request ids were read: keep what it wrote.
+                present += 1
+                continue
             print(
-                f'>>Retrieving Statistics: {statistics_db} | {"Saving" if es_created else "Retrieving"} Execution Statistics info: {exec_stat_db}'
+                f">>>>>> Saving Service Execution info: [{service_execution_db.se_id}]={activity.activity_name} ({service_execution_db.duration} ms)"
             )
 
+            # Files and transfers of the activation, in batch
+            execution_file_service.process_execution_files_in_batch(
+                service_execution.execution_files, service_execution_db
+            )
+
+            # Custom statistics of the activation; the statistics themselves were registered from statistics_info
+            for exec_stat in service_execution.execution_statistics:
+                name = exec_stat.statistics.statistics_name
+                if name not in statistics_by_name:
+                    statistics_by_name[name] = statistics_repo.get_by_name(name)
+                statistics_db = statistics_by_name[name]
+                if not statistics_db:
+                    raise ValueError(f"Statistics {name} not found in Database!")
+                execution_statistics_repo.create(
+                    {
+                        "se_id": service_execution_db.se_id,
+                        "statistics_id": statistics_db.statistics_id,
+                        "value_float": exec_stat.value_float,
+                        "value_integer": exec_stat.value_integer,
+                        "value_string": exec_stat.value_string,
+                    }
+                )
+
+            session.commit()
+        except BaseException:
+            session.rollback()
+            raise
+
+        imported += 1
+        recorded.add(request_id)
         print(
-            f"Finished saving Service Execution info to Database: {service_execution_db}"
+            f"Finished saving Service Execution info to Database: [{service_execution_db.se_id}] {request_id}"
         )
+
+    return imported, present

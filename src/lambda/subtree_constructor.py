@@ -36,7 +36,7 @@ def handler(event, context):
     # Format of the sequences: newick or nexus
     DATA_FORMAT = env_props.get(provider).get('data_format') 
 
-    TMP_PATH = env_props.get(provider).get('path.tmp') # usado para escrever arquivos 'nopipe' durante o processo de validação
+    TMP_PATH = env_props.get(provider).get('path.tmp') # used to write 'nopipe' files during validation
     INPUT_PATH = env_props.get(provider).get('path.' + input_files_props_sufix)
     OUTPUT_PATH = env_props.get(provider).get('path.' + activity)
     CLUSTALW_PATH = env_props.get(provider).get('path.clustalw')
@@ -53,7 +53,7 @@ def handler(event, context):
     produced_files, duration_ms = smc.subtree_constructor(input_files, INPUT_PATH, OUTPUT_PATH, DATA_FORMAT)
     logger.info(f'SUBTREE_CONSTRUCTOR RequestId: {request_id}\t Duration: {duration_ms} ms\t InputTree: {input_files}\t OutputSubtrees: {produced_files}')
     
-    # para evitar: 'PermissionError: [Errno 13] Permission denied' ao tentar abrir os arquivos logo após terem sido escritos
+    # to avoid 'PermissionError: [Errno 13] Permission denied' when opening the files right after they are written
     time.sleep(0.100)
     
     # Upload output files ##

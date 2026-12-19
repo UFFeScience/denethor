@@ -4,6 +4,8 @@ from denethor.core.model.Workflow import  Workflow
 from denethor.core.model.WorkflowActivity import  WorkflowActivity
 
 class WorkflowActivityRepository(BaseRepository):
+    natural_key = ('workflow_id', 'activity_name')
+
     def __init__(self, session: Session):
         super().__init__(session=session, model=WorkflowActivity)
 

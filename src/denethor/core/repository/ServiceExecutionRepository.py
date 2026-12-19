@@ -3,11 +3,18 @@ from denethor.core.repository.BaseRepository import BaseRepository
 from denethor.core.model.ServiceExecution import ServiceExecution
 
 class ServiceExecutionRepository(BaseRepository):
+    natural_key = ('we_id', 'request_id')
+
     def __init__(self, session: Session):
         super().__init__(session=session, model=ServiceExecution)
     
     def get_by_id(self, id: int):
         return self.session.query(self.model).filter_by(se_id=id).first()
+
+    def request_ids_of_execution(self, we_id: int) -> set:
+        """Request ids of the activations already recorded for a workflow execution."""
+        rows = self.session.query(self.model.request_id).filter_by(we_id=we_id).all()
+        return {row.request_id for row in rows}
     
     def get_or_create(self, obj: ServiceExecution):
         if type(obj) != ServiceExecution:

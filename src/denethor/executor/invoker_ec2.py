@@ -51,7 +51,7 @@ def invoke(
     ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     ssh.connect(instance_dns, username=ec2_user, key_filename=key_path)
 
-    # TODO: Ajustar o comando para invocar o script na instância EC2
+    # TODO: adjust the command that invokes the script on the EC2 instance
     command = " "
 
     # Execute the command on the EC2 instance

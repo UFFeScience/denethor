@@ -4,7 +4,7 @@ import hashlib
 
 
 # 
-# ## Preencher as células vazias com o valor de preenchimento ##
+# ## Fill the empty cells with the fill value ##
 #
 def fill_matrix(matrix, value):
     
@@ -22,7 +22,7 @@ def fill_matrix(matrix, value):
 
 
 #
-# ## Comparação das subárvores ##
+# ## Comparison of the subtrees ##
 #
 def grade_maf(file_1, file_2, path, data_format):
     if(file_1 is None or file_2 is None):
@@ -32,7 +32,7 @@ def grade_maf(file_1, file_2, path, data_format):
     subtree_1 = Phylo.read(os.path.join(path, file_1), data_format)
     subtree_2 = Phylo.read(os.path.join(path, file_2), data_format)
 
-    # Lista todas as clades ( folhas )
+    # List all the clades (leaves)
     list_1 = [i.name for i in subtree_1.get_terminals()]
     list_2 = [i.name for i in subtree_2.get_terminals()]
 
@@ -48,7 +48,7 @@ def grade_maf(file_1, file_2, path, data_format):
 
 
 def init_maf_database(matrix):
-    # inicializando maf_database com espaços vazios
+    # initialize maf_database with empty slots
     max_columns = max(len(row) for row in matrix)
     maf = {i: {} for i in range(1, max_columns)}
     print(f'Empty dict_maf_database: {maf}')
@@ -68,12 +68,12 @@ def maf_database_creator(subtrees: list, compare_matrix: list, input_path: str, 
     if maf_database is None:
         maf_database = {}
 
-    #subtrees equivale a uma linha da matriz de subárvores
+    # subtrees is one row of the subtree matrix
     for main_file  in sorted_subtrees:
         print(f'subtree_matrix: processing file {main_file } of {sorted_subtrees}')
         
         for row in sorted_compare_matrix:
-            # evitando comparações entre os arquivos de subárvores idênticos ou originados da mesma árvore
+            # skip comparisons between identical subtree files or files from the same tree
             if main_file in row:
                 continue
             
@@ -131,10 +131,10 @@ def write_maf_database(subtrees: list, maf_database: dict, max_maf: int, output_
 
 
 def generate_identifier(data_dict: dict) -> str:
-    # Converte o dicionário em uma string JSON ordenada
+    # Convert the dictionary into a sorted JSON string
     ordered_string = json.dumps(data_dict, sort_keys=True)
     
-    # Calcula o hash da string ordenada
+    # Hash of the sorted string
     return hashlib.sha256(ordered_string.encode()).hexdigest()
     
 
@@ -149,7 +149,7 @@ def maf_database_create_orig(subtree_matrix, path, data_format):
     max_rows = len(subtree_matrix)
     max_columns = max(len(row) for row in subtree_matrix)
 
-    # inicializando dict_maf_database com espaços vazios
+    # initialize dict_maf_database with empty slots
     dict_maf_database = {i: {} for i in range(1, max_columns)}
     print(f'Empty dict_maf_database: {dict_maf_database}')
     

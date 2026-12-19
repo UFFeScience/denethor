@@ -1,6 +1,6 @@
 import os, re, random
 
-# Limpeza de arquivos #
+# File cleanup #
 def remove_files(dir_path: str) -> None:
     if os.path.exists(dir_path):
         # Walk through all files and directories within dir_path
@@ -16,7 +16,7 @@ def remove_files(dir_path: str) -> None:
 def create_directory_if_not_exists(*dir_paths) -> None:
     for dir in dir_paths:
         if not os.path.exists(dir):
-            os.makedirs(dir, exist_ok=True) # cria o diretório, caso não exista
+            os.makedirs(dir, exist_ok=True) # creates the directory if it does not exist
             print(f'Directory {dir} was created!')
 
 

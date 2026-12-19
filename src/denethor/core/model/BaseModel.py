@@ -22,17 +22,17 @@ class BaseModel(Base):
             TypeError: If dict_values is not a dictionary.
             ValueError: If no attributes in the dictionary belong to the class.
         """
-        # Certifique-se de que dict_values é um dicionário
+        # dict_values must be a dictionary
         if not isinstance(dict_values, dict):
-            raise TypeError("dict_values deve ser um dicionário")
+            raise TypeError("dict_values must be a dictionary")
         
-        # Filtre apenas os atributos que pertencem à classe cls
+        # Keep only the attributes that belong to the class
         filtered_dict = {k: v for k, v in dict_values.items() if hasattr(cls, k)}
         
         if not filtered_dict or len(filtered_dict) == 0:
             raise ValueError("No attributes found in the dictionary that belong to the class")
         
-        # Crie uma instância da classe com os atributos filtrados
+        # Instance of the class with the attributes that belong to it
         return cls(**filtered_dict)
 
     

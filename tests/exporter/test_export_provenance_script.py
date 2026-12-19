@@ -89,3 +89,37 @@ def test_bad_arguments_are_refused_by_the_parser(seeded, run, arguments):
 def test_unknown_references_end_with_a_message(seeded, run, arguments, message):
     result = run(*arguments)
     assert result.returncode == 1 and message in result.stderr
+
+
+def test_notes_of_the_lens_go_to_stderr_and_leave_the_document_unchanged(seeded, run):
+    # the final output does not belong to a single input: the main scope falls back to the full one
+    fallback = run("--file", seed.FINAL, "--execution", seeded.complete, "--direction", "backward")
+    full = run("--file", seed.FINAL, "--execution", seeded.complete, "--direction", "backward", "--scope", "full")
+    assert fallback.returncode == 0 and full.returncode == 0, fallback.stderr + full.stderr
+    assert fallback.stdout == full.stdout
+    assert fallback.stderr.splitlines() == [
+        "note: The file does not belong to a single input; showing every activation of the path."]
+    assert full.stderr == ""
+
+
+def test_omitted_derivations_are_reported_on_stderr(seeded, url, monkeypatch, capsys):
+    import importlib.util
+
+    from denethor.exporter import provdoc
+
+    spec = importlib.util.spec_from_file_location(
+        "export_provenance_script", Path(__file__).resolve().parents[2] / "src" / "export_provenance.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+
+    def export(*arguments):
+        monkeypatch.setattr(sys, "argv", ["export_provenance.py", "--dsn", url, "--execution", "1", *arguments])
+        script.main()
+        return capsys.readouterr()
+
+    without = export()
+    monkeypatch.setattr(provdoc, "MAX_DERIVATIONS", 0)
+    omitted = export("--derivations")
+    assert "wasDerivedFrom" not in omitted.out and omitted.out == without.out
+    assert without.err == ""
+    assert len(omitted.err.splitlines()) == 1 and omitted.err.startswith("note: wasDerivedFrom omitted: there would be ")

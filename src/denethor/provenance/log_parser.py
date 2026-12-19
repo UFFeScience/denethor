@@ -201,9 +201,8 @@ def process_custom_stats(service_execution: ServiceExecution, parsed_message: di
         service_execution (ServiceExecution): The service execution object.
         parsed_message (dict): The parsed message as a dictionary.
     """
-    # Tratamento de "custom_statistics". Elas serão salvas nas tabelas "statistics" e "execution_statistics"
-    # O atributo "fieldName" será usado como o nome da estatística no banco e o "dataType" será usado para determinar o tipo de valor a ser salvo
-    # iterar por cada estatística adicional, ignorando o atributo "request_id"
+    # Custom statistics are stored in the tables "statistics" and "execution_statistics": "fieldName" is the name
+    # of the statistic and the type of the value decides the column that holds it; "request_id" is skipped
     for field_name, value in parsed_message.items():
         if field_name != "request_id" and field_name != "logType":
             stat = Statistics(statistics_name=field_name, statistics_description="")

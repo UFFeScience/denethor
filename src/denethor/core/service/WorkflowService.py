@@ -8,7 +8,11 @@ class WorkflowService:
 
 
     def get_or_create(self, workflow_dict: dict) -> Workflow:
-        
+        """Register the workflow and its activities that the database does not have yet.
+
+        The workflow is looked up by its name and an activity by its workflow and name. A row that exists is kept as
+        it is: a different description creates no row and changes none.
+        """
         workflow_model = Workflow(
             workflow_name=workflow_dict["workflow_name"],
             workflow_description=workflow_dict["workflow_description"],
@@ -18,13 +22,12 @@ class WorkflowService:
 
         for act in workflow_dict["activities"]:
             activity_model = WorkflowActivity(
-                workflow=workflow_db,
+                workflow_id=workflow_db.workflow_id,
                 activity_name=act["activity_name"],
                 activity_description=act["activity_description"],
             )
             activity_db, created = self.workflow_activity_repo.get_or_create(activity_model)
             print(f'{"Saving" if created else "Retrieving"} Activity: {activity_db}')
-            workflow_db.activities.append(activity_db)
 
         return workflow_db
 

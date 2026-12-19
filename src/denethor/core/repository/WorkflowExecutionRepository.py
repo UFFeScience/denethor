@@ -4,6 +4,8 @@ from denethor.core.repository.BaseRepository import BaseRepository
 from denethor.core.model.WorkflowExecution import WorkflowExecution
 
 class WorkflowExecutionRepository(BaseRepository):
+    natural_key = ('execution_tag',)
+
     def __init__(self, session: Session):
         super().__init__(session=session, model=WorkflowExecution)
 

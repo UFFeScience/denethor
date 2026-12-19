@@ -5,15 +5,15 @@ import re
 # Each set represents a complete execution of the activity for a set of input files
 def group_logs_by_request(logs: dict) -> dict:
 
-    # Dicionário para armazenar os logs filtrados
+    # Filtered logs
     logs_by_request = {}
 
-    # Loop através dos logs
+    # Loop over the logs
     for log in logs:
-        # Obter o RequestId do log
+        # Get the RequestId of the log
         request_id = get_request_id(log["message"])
 
-        # Se o RequestId não for None, adicione o log ao dicionário
+        # If the RequestId is not None, add the log to the dictionary
         if request_id is not None:
             if request_id not in logs_by_request:
                 logs_by_request[request_id] = []

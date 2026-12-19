@@ -3,6 +3,8 @@ from denethor.core.repository.BaseRepository import BaseRepository
 from denethor.core.model.File import File
 
 class FileRepository(BaseRepository):
+    natural_key = ('file_name', 'file_bucket', 'file_path')
+
     def __init__(self, session: Session):
         super().__init__(session=session, model=File)
     

@@ -1,12 +1,12 @@
--- Identificar outliers para downloads
--- Um outlier é definido como um registro cujo tempo de duração está a mais de 2 desvios padrão da média.
--- A consulta calcula a média e o desvio padrão para cada arquivo e tipo de métrica, 
--- e seleciona registros que estão fora do intervalo [média - 2*desvio padrão, média + 2*desvio padrão].
+-- Outliers of the downloads
+-- An outlier is a record whose duration is more than 2 standard deviations from the mean.
+-- The query computes the mean and the standard deviation for each file and metric type, 
+-- and selects the records outside the interval [mean - 2*standard deviation, mean + 2*standard deviation].
 WITH stats AS (
     SELECT 
         file_name,
         metric_type,
-        COUNT(*) AS observation_count, -- Número de observações
+        COUNT(*) AS observation_count, -- Number of observations
         AVG(duration_ms) AS avg_duration,
         STDDEV(duration_ms) AS stddev_duration
     FROM file_metrics
@@ -17,7 +17,7 @@ SELECT
     fm.file_name,
     fm.metric_type,
     fm.duration_ms,
-    s.observation_count, -- Número de observações
+    s.observation_count, -- Number of observations
     s.avg_duration,
     s.stddev_duration
 FROM file_metrics fm
@@ -29,12 +29,12 @@ WHERE fm.metric_type = 'download'
 ORDER BY fm.file_name, fm.duration_ms;
 
 -- Identificar outliers para uploads
--- A lógica é a mesma da consulta anterior, mas aplicada ao tipo de métrica 'upload'.
+-- Same logic as the previous query, applied to the 'upload' metric type.
 WITH stats AS (
     SELECT 
         file_name,
         metric_type,
-        COUNT(*) AS observation_count, -- Número de observações
+        COUNT(*) AS observation_count, -- Number of observations
         AVG(duration_ms) AS avg_duration,
         STDDEV(duration_ms) AS stddev_duration
     FROM file_metrics
@@ -45,7 +45,7 @@ SELECT
     fm.file_name,
     fm.metric_type,
     fm.duration_ms,
-    s.observation_count, -- Número de observações
+    s.observation_count, -- Number of observations
     s.avg_duration,
     s.stddev_duration
 FROM file_metrics fm
@@ -56,15 +56,15 @@ WHERE fm.metric_type = 'upload'
        OR fm.duration_ms < s.avg_duration - 2 * s.stddev_duration)
 ORDER BY fm.file_name, fm.duration_ms;
 
--- Identificar outliers com base na taxa de transferência (file_size / duration_ms)
--- Um outlier é definido como um registro cuja taxa de transferência está a mais de 2 desvios padrão da média.
+-- Outliers by transfer rate (file_size / duration_ms)
+-- An outlier is a record whose transfer rate is more than 2 standard deviations from the mean.
 WITH stats AS (
     SELECT 
         file_name,
         metric_type,
-        COUNT(*) AS observation_count, -- Número de observações
-        AVG(file_size / duration_ms) AS avg_transfer_rate, -- Média da taxa de transferência
-        STDDEV(file_size / duration_ms) AS stddev_transfer_rate -- Desvio padrão da taxa de transferência
+        COUNT(*) AS observation_count, -- Number of observations
+        AVG(file_size / duration_ms) AS avg_transfer_rate, -- Mean transfer rate
+        STDDEV(file_size / duration_ms) AS stddev_transfer_rate -- Standard deviation of the transfer rate
     FROM file_metrics
     GROUP BY file_name, metric_type
 )
@@ -73,10 +73,10 @@ SELECT
     fm.metric_type,
     fm.file_size,
     fm.duration_ms,
-    (fm.file_size / fm.duration_ms) AS transfer_rate, -- Taxa de transferência do registro
-    s.observation_count, -- Número de observações
-    s.avg_transfer_rate, -- Média da taxa de transferência
-    s.stddev_transfer_rate -- Desvio padrão da taxa de transferência
+    (fm.file_size / fm.duration_ms) AS transfer_rate, -- Transfer rate of the record
+    s.observation_count, -- Number of observations
+    s.avg_transfer_rate, -- Mean transfer rate
+    s.stddev_transfer_rate -- Standard deviation of the transfer rate
 FROM file_metrics fm
 JOIN stats s
     ON fm.file_name = s.file_name AND fm.metric_type = s.metric_type
@@ -85,15 +85,15 @@ WHERE (fm.file_size / fm.duration_ms) > s.avg_transfer_rate + 2 * s.stddev_trans
 ORDER BY fm.file_name, transfer_rate;
 
 
--- Criar faixas de tamanho de arquivo
--- As faixas foram definidas com base na distribuição fornecida.
+-- File size ranges
+-- The ranges were defined from the observed distribution.
 WITH file_with_size_ranges AS (
     SELECT 
         file_name,
         metric_type,
         file_size,
         duration_ms,
-        (file_size / duration_ms) AS file_transfer_rate, -- Taxa de transferência do registro
+        (file_size / duration_ms) AS file_transfer_rate, -- Transfer rate of the record
         CASE 
             WHEN file_size <= 500 THEN '0-500'
             WHEN file_size <= 1000 THEN '501-1000'
@@ -106,19 +106,19 @@ WITH file_with_size_ranges AS (
     FROM file_metrics
 ),
 stats AS (
-    -- Calcular média e desvio padrão da taxa de transferência por faixa de tamanho
+    -- Mean and standard deviation of the transfer rate by size range
     SELECT 
         size_range,
         metric_type,
-        COUNT(*) AS observation_count, -- Número de observações
-        MAX(file_transfer_rate) AS max_transfer_rate, -- Max da taxa de transferência
-        MIN(file_transfer_rate) AS min_transfer_rate, -- Min da taxa de transferência
-        AVG(file_transfer_rate) AS avg_transfer_rate, -- Média da taxa de transferência
-        STDDEV(file_transfer_rate) AS stddev_transfer_rate -- Desvio padrão da taxa de transferência
+        COUNT(*) AS observation_count, -- Number of observations
+        MAX(file_transfer_rate) AS max_transfer_rate, -- Maximum transfer rate
+        MIN(file_transfer_rate) AS min_transfer_rate, -- Minimum transfer rate
+        AVG(file_transfer_rate) AS avg_transfer_rate, -- Mean transfer rate
+        STDDEV(file_transfer_rate) AS stddev_transfer_rate -- Standard deviation of the transfer rate
     FROM file_with_size_ranges
     GROUP BY size_range, metric_type
 )
--- Identificar outliers com base na taxa de transferência dentro de cada faixa de tamanho
+-- Outliers by transfer rate within each size range
 SELECT 
     fsr.file_name,
     fsr.metric_type,
@@ -139,23 +139,23 @@ ORDER BY fsr.size_range, fsr.file_transfer_rate;
 
 
 
--- 1. **Cálculo dos Percentis**:
---    - A CTE `percentiles` calcula o 5º e o 95º percentil da taxa de transferência (`file_transfer_rate`) para cada faixa de tamanho (`size_range`) e tipo de métrica (`metric_type`).
+-- 1. **Percentiles**:
+--    - The CTE `percentiles` computes the 5th and the 95th percentiles of the transfer rate (`file_transfer_rate`) for each size range (`size_range`) and metric type (`metric_type`).
 
--- 2. **Identificação de Outliers**:
---    - A query principal seleciona registros cuja taxa de transferência está abaixo do 5º percentil ou acima do 95º percentil, indicando valores extremos.
+-- 2. **Outliers**:
+--    - The main query selects the records whose transfer rate is below the 5th or above the 95th percentile, that is, extreme values.
 
--- 3. **Vantagem dos Percentis**:
---    - Percentis são mais robustos contra distribuições não normais e outliers extremos, tornando-os úteis para identificar anomalias em dados com alta variabilidade.
+-- 3. **Why percentiles**:
+--    - Percentiles are more robust to non-normal distributions and extreme outliers, which makes them useful to find anomalies in highly variable data.
 
--- Identificar outliers com base na taxa de transferência usando percentis (5º e 95º)
+-- Outliers by transfer rate, with percentiles (5th and 95th)
 WITH file_with_size_ranges AS (
     SELECT 
         file_name,
         metric_type,
         file_size,
         duration_ms,
-        (file_size / duration_ms) AS file_transfer_rate, -- Taxa de transferência do registro
+        (file_size / duration_ms) AS file_transfer_rate, -- Transfer rate of the record
         CASE 
             WHEN file_size <= 500 THEN '0-500'
             WHEN file_size <= 1000 THEN '501-1000'
@@ -168,14 +168,14 @@ WITH file_with_size_ranges AS (
     FROM file_metrics
 ),
 percentiles AS (
-    -- Calcular os percentis 5 e 95 para a taxa de transferência por faixa de tamanho
+    -- 5th and 95th percentiles of the transfer rate by size range
     SELECT 
         size_range,
         metric_type,
-        COUNT(*) AS observation_count, -- Número de observações
-        MAX(file_transfer_rate) AS max_transfer_rate, -- Max da taxa de transferência
-        MIN(file_transfer_rate) AS min_transfer_rate, -- Min da taxa de transferência
-        AVG(file_transfer_rate) AS avg_transfer_rate, -- Média da taxa de transferência
+        COUNT(*) AS observation_count, -- Number of observations
+        MAX(file_transfer_rate) AS max_transfer_rate, -- Maximum transfer rate
+        MIN(file_transfer_rate) AS min_transfer_rate, -- Minimum transfer rate
+        AVG(file_transfer_rate) AS avg_transfer_rate, -- Mean transfer rate
         PERCENTILE_CONT(0.05) WITHIN GROUP (ORDER BY file_transfer_rate) AS p5_transfer_rate, -- 5º percentil
         PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY file_transfer_rate) AS p95_transfer_rate -- 95º percentil
     FROM file_with_size_ranges fsr

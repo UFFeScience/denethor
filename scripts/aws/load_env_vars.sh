@@ -4,7 +4,7 @@
 # The .env file is in the repository root, two levels above this script.
 env_file="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.env"
 
-# Lista das variáveis obrigatórias
+# Required variables
 required_vars=(
     DENETHOR_PATH
     PYTHON_VERSION
@@ -45,7 +45,7 @@ required_vars=(
 )
 
 
-# Função para imprimir variáveis de ambiente de um array passado por parâmetro
+# Print the environment variables of an array passed as a parameter
 print_vars() {
     local arr=("${@}")
     echo "------------------------------------"

@@ -1,12 +1,12 @@
 #
-# ALINHAMENTO E GERAÇÃO DE ÁRVORE FILOGENÉTICA
-# IMPORTANTE LEMBRAR:
+# ALIGNMENT AND PHYLOGENETIC TREE CONSTRUCTION
+# REMEMBER:
 # 
-# - É necessário ter o clustalw instalado
-# - Sequências de proteínas devem ser fornecidas do diretório especificado em `input_path`
-# - O formato das Sequências de proteínas deve ser especificado em `OUTPUT_FORMAT`
+# - ClustalW must be installed
+# - Protein sequences are read from the directory given in `input_path`
+# - The format of the output is given in `OUTPUT_FORMAT`
 # 
-# IMPORTS E CONFIGURAÇÃO DO DIRETÓRIO BASE
+# IMPORTS AND BASE DIRECTORY
 #
 import os, timeit
 from Bio.Align.Applications import ClustalwCommandline
@@ -14,16 +14,16 @@ from Bio import AlignIO, Phylo, SeqIO
 from Bio.Phylo.TreeConstruction import DistanceCalculator, DistanceTreeConstructor
 
        
-## VALIDADORES ##
-#Função que verifica se todas as sequências são proteínas válidas no formato FASTA
+## VALIDATORS ##
+# Checks that all the sequences are valid proteins in FASTA format
 def validate_sequences(file_path):
-    # Define os caracteres válidos para uma sequência de proteína.
+    # Valid characters of a protein sequence.
     valid_characters = set('ACDEFGHIKLMNPQRSTVWY')
     try:
         with open(file_path, 'r') as file:
             for line in file:
                 if line.startswith('>'):
-                    continue  # Pula a linha de cabeçalho
+                    continue  # Skip the header line
                 sequence = line.strip()
                 if not set(sequence).issubset(valid_characters):
                     return False
@@ -48,27 +48,27 @@ def duplicate_names(file_path):
     return False
 
 
-## TRATAMENTO DE SEQUENCIA ##
+## SEQUENCE HANDLING ##
 def remove_pipe(name, path_in_fasta, path_tmp):
     sequences = list(SeqIO.parse(path_in_fasta, 'fasta'))
-    # Criar um dicionário para armazenar as sequências únicas
+    # Dictionary of the unique sequences
     unique_sequences = {}
-    # Iterar pelas sequências do arquivo de entrada
+    # Iterate over the sequences of the input file
     for sequence in sequences:
-        # Verificar se a sequência já existe no dicionário de sequências únicas
+        # Check whether the sequence is already in the dictionary of unique sequences
         if str(sequence.seq) not in unique_sequences:
-            # Se a sequência é única, armazená-la no dicionário
+            # If the sequence is unique, store it in the dictionary
             unique_sequences[str(sequence.seq)] = sequence
-    # Criar uma lista de sequências únicas
+    # List of the unique sequences
     unique_sequences_list = list(unique_sequences.values())
-    # Salvar as sequências únicas em um arquivo de saída
+    # Save the unique sequences to an output file
     output_file_tmp_nopipe = os.path.join(path_tmp, f'{name}_NoPipe')
     SeqIO.write(unique_sequences_list, output_file_tmp_nopipe, 'fasta')
     return output_file_tmp_nopipe
 
 
-## CONSTRUTUOR ##
-# Mais informações sobre aplicações biopython e clustalwcommandline - https://biopython.org/docs/1.76/api/Bio.Align.Applications.html
+## CONSTRUCTOR ##
+# More on Biopython applications and ClustalwCommandline: https://biopython.org/docs/1.76/api/Bio.Align.Applications.html
 def tree_constructor(input_files: list, input_path: str, tmp_path: str, output_path: str, clustalw_path: str, data_format: str):
     
     start_time = timeit.default_timer()
@@ -87,18 +87,18 @@ def tree_constructor(input_files: list, input_path: str, tmp_path: str, output_p
     for file in input_files:
         input_file_name = os.path.basename(file)
         
-        #configurando caminhos relativos padrões do diretorio
+        # default relative paths of the directory
         fasta_file = os.path.join(input_path, input_file_name)
         aln_file  = os.path.join(tmp_path, f'{input_file_name}.aln')
         dnd_file  = os.path.join(tmp_path, f'{input_file_name}.dnd')
         tree_file_name = f'tree_{input_file_name}.{file_format}'
         tree_file = os.path.join(output_path, f'tree_{input_file_name}.{file_format}')
 
-        # Em caso de nomes duplicados ou sequências inválidas
+        # In case of duplicated names or invalid sequences
         if duplicate_names(fasta_file) or not(validate_sequences(fasta_file)):
             fasta_file = remove_pipe(input_file_name, fasta_file, tmp_path)
 
-        # Executa o programa Clustalw para alinhar as sequências sem precisar da linha de comando.
+        # Run ClustalW to align the sequences without the command line.
         if not os.path.exists(clustalw_path):
             raise FileNotFoundError(f'Sorry, directory {clustalw_path} do not exist.')
             
@@ -106,35 +106,35 @@ def tree_constructor(input_files: list, input_path: str, tmp_path: str, output_p
         clustalw_cline = ClustalwCommandline(clustalw_bin, infile=fasta_file, outfile=aln_file)
         
         '''
-        Clustalw_cline() - gera 2 arquivos de saida por padrão
+        Clustalw_cline() writes 2 output files by default
 
-        Nesse caso:
-        - ORTHOMCL256.aln: Contendo a sequência de ORTHOMCL256 alinhada em formato clustal
-        - ORTHOMCL256.dnd: Contendo informações sobre o agrupamento hierárquico das sequências alinhadas.
+        In this case:
+        - ORTHOMCL256.aln: the aligned sequences of ORTHOMCL256 in Clustal format
+        - ORTHOMCL256.dnd: the hierarchical clustering of the aligned sequences.
         '''
-        #  Executa o comando ClustalW com base nos parâmetros definidos no objeto ClustalwCommandline e retorna os resultados da execução na forma de uma tupla de strings.
+        # Runs ClustalW with the parameters of the ClustalwCommandline object and returns the output as a tuple of strings.
         clustalw_cline()
 
-        # Mover o arquivo de saída .dnd (gerado no mesmo local do do arquivo de entrada) para o diretório 'resultados'
+        # Move the .dnd output file (written next to the input file) to the results directory
         path_curr_dnd = f'{fasta_file}.dnd'
         os.rename(path_curr_dnd, dnd_file)
 
-        # Abre o arquivo de alinhamento
+        # Open the alignment file
         with open(aln_file, 'r') as handle:
-            # O objeto MultipleSeqAlignment retornado é armazenado na variável.
+            # The returned MultipleSeqAlignment object is stored in the variable.
             alignment = AlignIO.read(handle, 'clustal')
 
-        # Calcula a matriz de distância
-        # argumento 'identity', que indica que a distância entre as sequências será medida pelo número de identidades, ou seja, a fração de posições nas sequências que possuem o mesmo nucleotídeo ou aminoácido.
+        # Distance matrix
+        # 'identity': the distance between two sequences is measured by the number of identities, that is, the fraction of positions with the same nucleotide or amino acid.
         calculator = DistanceCalculator('identity')
-        # Calcula a matriz de distâncias entre as sequências
+        # Distance matrix of the sequences
         distance_matrix = calculator.get_distance(alignment)
 
-        # Constrói árvores filogenéticas a partir de matrizes de distâncias entre sequências.
+        # Builds phylogenetic trees from distance matrices of the sequences.
         constructor = DistanceTreeConstructor()
         tree = constructor.nj(distance_matrix)
 
-        # Salva a árvore
+        # Save the tree
         Phylo.write(tree, tree_file, file_format)
         # print(f'Writing file {tree_file_name}')
 

@@ -17,6 +17,13 @@ class ExecutionFileService:
     def process_execution_files_in_batch(
         self, execution_files: list, service_execution_db
     ):
+        """Write the files and the transfers of one activation that has just been created.
+
+        The caller checks that the activation is new (the importer never writes transfers for an activation that is
+        already recorded) and ends the transaction: nothing here commits.
+        """
+        if not execution_files:
+            return
         # Extract files from execution_files
         files = [ef.file for ef in execution_files]
 
@@ -48,4 +55,3 @@ class ExecutionFileService:
                 ]
             )
         )
-        self.session.commit()

@@ -16,22 +16,22 @@ CREATE OR REPLACE VIEW vw_file_metrics_transfer_rate AS (
             WHEN file_size <= 5000 THEN '2501-5000'
             ELSE '5001+'
             END AS size_range,
-        (file_size / duration_ms) AS file_transfer_rate -- Taxa de transferência do registro
+        (file_size / duration_ms) AS file_transfer_rate -- Transfer rate of the record
 	FROM file_metrics
 	),
     percentiles AS (
-    -- Calcular os percentis 5 e 95 para a taxa de transferência por faixa de tamanho
+    -- 5th and 95th percentiles of the transfer rate by size range
     SELECT 
         size_range,
         metric_type,
-        COUNT(*) AS observation_count, -- Número de observações
-        MAX(file_transfer_rate) AS max_transfer_rate, -- Max da taxa de transferência
-        MIN(file_transfer_rate) AS min_transfer_rate, -- Min da taxa de transferência
-        AVG(file_transfer_rate) AS avg_transfer_rate, -- Média da taxa de transferência
-        PERCENTILE_CONT(0.5) WITHIN GROUP(ORDER BY file_transfer_rate) p50_transfer_rate, -- Mediana da taxa de transferência
+        COUNT(*) AS observation_count, -- Number of observations
+        MAX(file_transfer_rate) AS max_transfer_rate, -- Maximum transfer rate
+        MIN(file_transfer_rate) AS min_transfer_rate, -- Minimum transfer rate
+        AVG(file_transfer_rate) AS avg_transfer_rate, -- Mean transfer rate
+        PERCENTILE_CONT(0.5) WITHIN GROUP(ORDER BY file_transfer_rate) p50_transfer_rate, -- Median transfer rate
         PERCENTILE_CONT(0.05) WITHIN GROUP (ORDER BY file_transfer_rate) AS p5_transfer_rate, -- 5º percentil
         PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY file_transfer_rate) AS p95_transfer_rate, -- 95º percentil
-		STDDEV(file_transfer_rate) AS stddev_transfer_rate -- Desvio padrão da taxa de transferência
+		STDDEV(file_transfer_rate) AS stddev_transfer_rate -- Standard deviation of the transfer rate
     FROM file_size_range fsr
     GROUP BY size_range, metric_type
     )
@@ -96,18 +96,18 @@ CREATE OR REPLACE VIEW vw_file_metrics_transfer_duration AS (
 	FROM file_metrics
 	),
     percentiles AS (
-    -- Calcular os percentis 5 e 95 para a taxa de transferência por faixa de tamanho
+    -- 5th and 95th percentiles of the transfer rate by size range
     SELECT 
         size_range,
         metric_type,
-        COUNT(*) AS observation_count, -- Número de observações
-        MAX(file_transfer_duration) AS max_transfer_duration, -- Max da duração da transferência
-        MIN(file_transfer_duration) AS min_transfer_duration, -- Min da duração da transferência
-        AVG(file_transfer_duration) AS avg_transfer_duration, -- Média da duração da transferência
-        PERCENTILE_CONT(0.5) WITHIN GROUP(ORDER BY file_transfer_duration) p50_transfer_duration, -- Mediana da duração da transferência
+        COUNT(*) AS observation_count, -- Number of observations
+        MAX(file_transfer_duration) AS max_transfer_duration, -- Maximum transfer duration
+        MIN(file_transfer_duration) AS min_transfer_duration, -- Minimum transfer duration
+        AVG(file_transfer_duration) AS avg_transfer_duration, -- Mean transfer duration
+        PERCENTILE_CONT(0.5) WITHIN GROUP(ORDER BY file_transfer_duration) p50_transfer_duration, -- Median transfer duration
         PERCENTILE_CONT(0.05) WITHIN GROUP (ORDER BY file_transfer_duration) AS p5_transfer_duration, -- 5º percentil
         PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY file_transfer_duration) AS p95_transfer_duration, -- 95º percentil
-		STDDEV(file_transfer_duration) AS stddev_transfer_duration -- Desvio padrão da duração da transferência
+		STDDEV(file_transfer_duration) AS stddev_transfer_duration -- Standard deviation of the transfer duration
     FROM file_size_range fsr
     GROUP BY size_range, metric_type
     )

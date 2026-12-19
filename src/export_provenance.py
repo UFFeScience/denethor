@@ -135,22 +135,25 @@ def profile_of(args) -> str:
     return "detailed" if args.detailed else "summary"
 
 
-def render(selection: lineage.Selection, profile: str, args) -> str:
+def render(selection: lineage.Selection, profile: str, args) -> tuple[str, list[str]]:
+    """The document, and the notes on what the lens or the format changed or left out of it."""
     if args.format == "svg":
         try:
-            return graph.to_svg(graph.layout(graph.build(selection, profile)), title=selection.title)
+            drawing = graph.build(selection, profile)
         except graph.TooLarge as exc:
             sys.exit(f"graph too large to draw ({exc}); narrow the lens or export the document (provn, json, xml, dot)")
+        return graph.to_svg(graph.layout(drawing), title=selection.title), list(drawing.notes)
     # the lens of a file always lists the derivations; for a whole execution they are optional
     derivations = args.derivations or selection.lens != "execution"
-    return provdoc.serialize(provdoc.build(selection, profile, derivations=derivations), args.format)
+    model = provdoc.build(selection, profile, derivations=derivations)
+    return provdoc.serialize(model, args.format), list(selection.notes) + model.notes
 
 
 def main():
     args = parse_args()
     with connect(args.dsn) as conn:
         selection, profile = select(conn, args)
-    document = render(selection, profile, args)
+    document, notes = render(selection, profile, args)
 
     if args.output and args.output != "-":
         with open(args.output, "w", encoding="utf-8") as f:
@@ -158,6 +161,8 @@ def main():
         print(f"written to {args.output}", file=sys.stderr)
     else:
         sys.stdout.write(document)
+    for note in notes:
+        print(f"note: {note}", file=sys.stderr)
 
 
 if __name__ == "__main__":

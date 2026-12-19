@@ -15,8 +15,9 @@ PYTHON_RUNTIME="python$PYTHON_VERSION"
 
 # Define a map for additional resources
 declare -A ADDITIONAL_RESOURCES_MAP
-ADDITIONAL_RESOURCES_MAP["base_layer"]="resources/libs/clustalw-2.1-linux"
-ADDITIONAL_RESOURCES_MAP["denethor_layer"]="src/denethor"
+# The layer names come from .env (BASE_LAYER_NAME, DENETHOR_LAYER_NAME), the same ones deploy_lambda_function.sh looks up
+ADDITIONAL_RESOURCES_MAP["$BASE_LAYER_NAME"]="resources/libs/clustalw-2.1-linux"
+ADDITIONAL_RESOURCES_MAP["$DENETHOR_LAYER_NAME"]="src/denethor"
 
 # Function to deploy a layer
 deploy_layer() {
@@ -56,16 +57,16 @@ deploy_layer() {
 
 # Menu options
 echo "Select the layer to deploy:"
-echo "1) base_layer"
-echo "2) denethor_layer"
+echo "1) $BASE_LAYER_NAME"
+echo "2) $DENETHOR_LAYER_NAME"
 read -p "Enter choice [1-2]: " choice
 
 case $choice in
     1)
-        deploy_layer "base_layer" "requirements_aws.txt"
+        deploy_layer "$BASE_LAYER_NAME" "requirements_aws.txt"
         ;;
     2)
-        deploy_layer "denethor_layer" ""
+        deploy_layer "$DENETHOR_LAYER_NAME" ""
         ;;
     *)
         echo "Invalid choice"

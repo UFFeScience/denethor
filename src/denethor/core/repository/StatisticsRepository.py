@@ -3,6 +3,8 @@ from denethor.core.repository.BaseRepository import BaseRepository
 from denethor.core.model.Statistics import Statistics
 
 class StatisticsRepository(BaseRepository):
+    natural_key = ('statistics_name',)
+
     def __init__(self, session: Session):
         super().__init__(session=session, model=Statistics)
     

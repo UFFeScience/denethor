@@ -37,6 +37,9 @@ class FileService:
         """
         Handles the batch creation or retrieval of files.
 
+        A file is looked up by name, bucket and path. The new rows are flushed, not committed: the caller ends the
+        transaction.
+
         Args:
             files (list[File]): A list of File objects.
 
@@ -87,7 +90,6 @@ class FileService:
                     ]
                 )
             )
-            self.file_repository.session.commit()
 
             # Query again to include newly inserted files
             new_files_map = {

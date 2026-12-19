@@ -13,7 +13,7 @@ def remove_outliers_std(data, threshold=3):
     return filtered, outliers
 
 def aggregate_metrics_by_filename(pattern, duration_key, size_key):
-    # Dicionário: nome_arquivo -> lista de bps
+    # Dictionary: file name -> list of bps
     file_throughputs = {}
     for file in glob.glob(pattern):
         with open(file, "r") as f:
@@ -113,7 +113,7 @@ if __name__ == "__main__":
     print_stats(download_stats, download_tps, "DOWNLOAD", download_geral)
     print_stats(upload_stats, upload_tps, "UPLOAD", upload_geral)
 
-    # Salvar em arquivos texto
+    # Save to text files
     save_stats_to_txt(
         download_stats, download_geral, "DOWNLOAD",
         os.path.join(log_dir, "download_stats.txt")

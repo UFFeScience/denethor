@@ -61,8 +61,9 @@ def parse_args():
         "--limits",
         choices=("rational", "sequential"),
         default="rational",
-        help="rule of the limits of the header: rational (default), the makespan of the cheapest plan and the "
-        "cost of the fastest one; sequential, the longest execution and the dearest configuration measured",
+        help="rule of the limits of the header: rational (default), the makespan with every task on its slowest "
+        "function configuration and the cost with each task on the cheapest resource that gives its shortest "
+        "duration; sequential, the longest execution and the dearest configuration measured",
     )
     parser.add_argument(
         "--margin", type=float, default=DEFAULT_MARGIN, metavar="FRACTION",

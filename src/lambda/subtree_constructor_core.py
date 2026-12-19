@@ -3,7 +3,7 @@ from dendropy import Tree
 from Bio import Phylo
 
 #
-# ## Exibe subárvore ##
+# ## Show a subtree ##
 #
 def print_trees_in_directory(directory, data_format):
     for file_name in os.listdir(directory):
@@ -16,7 +16,7 @@ def print_trees_in_directory(directory, data_format):
 
 
 #
-# ## Construtor de subárvores ##
+# ## Subtree constructor ##
 #
 def subtree_constructor(input_tree_files, input_tree_path, output_subtree_path, file_format):
     
@@ -37,15 +37,15 @@ def subtree_constructor(input_tree_files, input_tree_path, output_subtree_path, 
     
     for tree_name in files:
 
-        # Leitura do arquido da árvore
+        # Read the tree file
         print(f"\nReading tree file {tree_name}")
         tree_file = os.path.join(input_tree_path, tree_name)            
         tree = Phylo.read(tree_file, file_format)
 
-        #Lista caminhos das subárvores (que posteriormente serão utilizadas para compor a matriz de subárvores)
+        # Paths of the subtrees (later used to build the subtree matrix)
         subtree_files = []
 
-        # Salva o arquivo da subárvore
+        # Save the subtree file
         tree_name_prefix = tree_name.rsplit(".", 1)[0]
 
         for clade in tree.find_clades():

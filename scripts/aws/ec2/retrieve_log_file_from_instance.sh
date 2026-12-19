@@ -13,7 +13,7 @@ if [ ! -f "$KEY_PATH" ]; then
     exit 1
 fi
 
-# Verificar se o termo de busca foi fornecido como argumento
+# Check that the search term was given as an argument
 if [ -z "$1" ]; then
     echo "Usage: $0 <search_term> [instance_id]"
     exit 1
@@ -36,7 +36,7 @@ if [ -z "$instance_dns" ]; then
     exit 1
 fi
 
-# Listar os arquivos de log que correspondem ao termo de busca no diretório remoto
+# List the log files that match the search term in the remote directory
 matching_files=$(ssh -i "$KEY_PATH" $EC2_USER@"$instance_dns" "ls ${ec2_dir}resources/logs/aws_ec2 | grep '$search_term'")
 
 if [ -z "$matching_files" ]; then
@@ -44,7 +44,7 @@ if [ -z "$matching_files" ]; then
     exit 1
 fi
 
-# Copiar os arquivos de log correspondentes para a máquina local
+# Copy the matching log files to the local machine
 echo "Copying files containing '$search_term' from the EC2 instance to ${local_dir}resources/logs/aws_ec2/"
 for file in $matching_files; do
     scp -i "$KEY_PATH" $EC2_USER@"$instance_dns":"${ec2_dir}resources/logs/aws_ec2/$file" "${local_dir}resources/logs/aws_ec2/"

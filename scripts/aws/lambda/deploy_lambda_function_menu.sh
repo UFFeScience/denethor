@@ -110,14 +110,14 @@ else
   timeout=${LAMBDA_DEFAULT_TIMEOUTS[$idx]}
   append_memory=true
 
-  # Itera sobre cada memória
+  # Iterate over each memory size
   for memory_size in "${LAMBDA_MEMORY_SIZES[@]}"; do
     echo -e "\n>>>> Memory size: $memory_size\n"
 
-    # Chama o deploy com a configuração atual
+    # Deploy with the current configuration
     ./deploy_lambda_function.sh -f "$function_name" -r "$region" -t "$timeout" -m "$memory_size" -a "$append_memory"
 
-    # Checa o código de saída
+    # Check the exit code
     if [ $? -ne 0 ]; then
       echo ">>>> ERROR: Deploy failed for function $function_name with memory size $memory_size. Exiting..."
       exit 1

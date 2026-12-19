@@ -11,11 +11,11 @@ from .ServiceExecutionRepository import ServiceExecutionRepository
 
 from ..database import conn
 
-# Instânciando a sessão do banco de dados
+# Database session shared by the repositories and services
 session = conn.Connection().get_session()
 
 
-# Instânciando as classes de repositórios
+# Repositories
 provider_repo = ProviderRepository(session)
 provider_conf_repo = ProviderConfigurationRepository(session)
 workflow_repo = WorkflowRepository(session)

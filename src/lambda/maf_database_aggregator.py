@@ -36,7 +36,7 @@ def handler(event, context):
     # Format of the sequences: newick or nexus
     DATA_FORMAT = env_props.get(provider).get('data_format') 
 
-    TMP_PATH = env_props.get(provider).get('path.tmp') # usado para escrever arquivos 'nopipe' durante o processo de validação
+    TMP_PATH = env_props.get(provider).get('path.tmp') # used to write 'nopipe' files during validation
     INPUT_PATH = env_props.get(provider).get('path.' + input_files_props_sufix)
     OUTPUT_PATH = env_props.get(provider).get('path.' + activity)
     CLUSTALW_PATH = env_props.get(provider).get('path.clustalw')
@@ -52,30 +52,30 @@ def handler(event, context):
 
     # Get the input_data from the payload
     
-    # input_data contem uma lista de instâncias de maf_databases
-    # gerados comparando cada grupo de subárvores com todas as outras
-    # cada instância de maf_database contem:
-    # 1) id: grau de similaridade
-    # 2) chave: nome do arquivo de subárvores
-    # 3) valor: lista de subárvores que são similares
-    # A ideia é unir os maf_databases parciais em um único maf_database levando em conta o grau de similaridade
+    # input_data holds a list of maf_database instances
+    # produced by comparing each group of subtrees with all the others
+    # each maf_database instance holds:
+    # 1) id: degree of similarity
+    # 2) key: name of the subtree file
+    # 3) value: list of the similar subtrees
+    # The partial maf_databases are merged into a single maf_database by degree of similarity
     
-    # Exemplo de 'input_data' para os 5 primeiros datasets.
+    # Example of 'input_data' for the first 5 datasets.
     #
-    # -> conjunto de dados (n1):
-    #   * lista contendo o resultado de cada ativação de comparação de subárvores
-    #   * n1 = (0,3,4) estão vazios, pois não houve similiaridade entre a subarvores analisadas na ativação e todas as demais (grau = 0)
-    #   * n1 = (1,2) contém dados de subárvores similares
+    # -> data set (n1):
+    #   * list with the result of each subtree comparison activation
+    #   * n1 = (0,3,4) are empty, because the subtrees of the activation were not similar to any other (degree = 0)
+    #   * n1 = (1,2) hold data of similar subtrees
     #
-    # -> conjunto de dados (n2):
-    #   * é cada item da lista (n1)
-    #   * tipo de dados: dicionário
-    #   * chave: o grau de similiaridade | valor: um dicionário de similaridades daquele grau
+    # -> data set (n2):
+    #   * each item of the list (n1)
+    #   * data type: dictionary
+    #   * key: the degree of similarity | value: a dictionary of the similarities of that degree
     #
-    #  -> conjunto de dados (n3):
-    #    * é cada item valor de (n2)
-    #    * tipo de dados: dicionário
-    #    * chave: nome da subarvore | valor: lista de subárvores similares
+    #  -> data set (n3):
+    #    * each value of (n2)
+    #    * data type: dictionary
+    #    * key: name of the subtree | value: list of the similar subtrees
     #
     # 0: {}
     # 1: {
@@ -99,7 +99,7 @@ def handler(event, context):
     # 3: {}
     # 4: {}
     
-    # Criação do dicionário de similariadades de subárvore ##
+    # Dictionary of subtree similarities ##
     maf_start_time = timeit.default_timer()
     
     final_maf_database = {}
@@ -123,13 +123,13 @@ def handler(event, context):
         for n2_grade, n2_dict in n1_mafdb.items():
             # print(f"___________ N2 - grade: {n2_grade}  _______________")
             final_max_maf = max(final_max_maf, du.parse_int(n2_grade))
-            # se o id do grau de similaridade não existe no dicionário de similaridades
-            # então cria-se uma nova entrada
+            # if the id of the degree of similarity is not in the dictionary of similarities,
+            # a new entry is created
             if n2_grade not in final_maf_database:
                 final_maf_database[n2_grade] = {}
             for n3_subtree, n3_subtrees in n2_dict.items():
                 # print(f'>> N3: {n3_subtree}: {n3_subtrees} \n')
-                # para um determinado grau de similaridade, adiciona-se a lista de subárvores similares em maf_database
+                # for a given degree of similarity, the list of similar subtrees is added to maf_database
                 if n3_subtree not in final_maf_database[n2_grade]:
                     final_maf_database[n2_grade][n3_subtree] = n3_subtrees
                 else:

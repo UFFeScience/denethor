@@ -60,15 +60,15 @@ def execute_workflow(
                 f"Invalid input parameter: {param_in} for activity: {activity}"
             )
 
-        # caso input_files_path esteja presente, significa que os dados de entrada serão lidos de um diretório
+        # if input_files_path is present, the input data will be read from a directory
         input_files_path = data_params.get("input_files_path")
         input_files_list = data_params.get("input_files_list")
         if input_files_path:
             input_files = dfu.list_files(input_files_path, input_files_list)
             runtime_data[param_in] = [{"data": f} for f in input_files]
 
-        # recuperar os dados  em runtime indicados por 'input_param_name'
-        # input_data será uma lista dos dados necessários para a atividade corrente
+        # retrieve the runtime data named by 'input_param_name'
+        # input_data will be a list of the data needed by the current activity
         input_data = []
         for key, data in runtime_data.items():
             if key == param_in:

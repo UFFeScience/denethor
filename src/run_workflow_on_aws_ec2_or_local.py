@@ -8,10 +8,10 @@ from run_workflow_utils import *
 # from denethor.core.service import *
 # from denethor.provenance import provenance_importer as dprov
 
-# Raiz do projeto
+# Project root
 project_root = Path(__file__).resolve().parent.parent
 
-# Mudar o diretório atual para a raiz do projeto
+# Change the current directory to the project root
 os.chdir(project_root)
 
 conf_path = os.path.join(project_root, "conf")
@@ -49,7 +49,7 @@ def main():
 
     METADATA_DIR = "resources/logs/aws_lambda"
     
-    # Recebe o nome do arquivo como parâmetro, ou usa valor padrão
+    # Takes the file name as a parameter, or uses the default value
     if len(sys.argv) > 1:
         INPUT_METADATA_FILE = sys.argv[1]
     else:
@@ -64,23 +64,23 @@ def main():
 
     
     #
-    # OPÇÃO 1: Executar o workflow baseado em metadados de execuções pré-existentes
+    # OPTION 1: run the workflow from the metadata of earlier executions
     #
-    # Se METADATA_DIR e INPUT_METADATA_FILE estiverem definidos, carregue o arquivo JSON de metadados
-    # A execução do workflow será baseada nesses metadados, em especial na lista de arquivos de entrada
+    # If METADATA_DIR and INPUT_METADATA_FILE are set, load the JSON metadata file
+    # The workflow runs from this metadata, in particular from its list of input files
     if METADATA_DIR and INPUT_METADATA_FILE:
     
         with open(os.path.join(METADATA_DIR, INPUT_METADATA_FILE), "r") as f:
             run_metadata = json.load(f)
             
-            MEMORY_LIST = [1024] # O valor de memória não é fixo para o AWS EC2 ou execução local
+            MEMORY_LIST = [1024] # The memory value is not fixed for AWS EC2 or local runs
             ACTIVE_STEPS = run_metadata["run_details"]["set_active_steps"]
             FILE_COUNT_LIST = run_metadata["run_details"]["file_count_list"]
             FILE_SELECTION_MODE = "from: " + INPUT_METADATA_FILE
             workflow_input_files_by_count = run_metadata["run_details"]["workflow_input_files_by_count"]
 
     #
-    # OPÇÃO 2: Executar o workflow baseado em configurações definidas manualmente
+    # OPTION 2: run the workflow from settings defined by hand
     #
     else:
 
@@ -90,14 +90,14 @@ def main():
         FILE_SELECTION_MODE = None  #  "first" or "random"
 
         #
-        # OPÇÃO 2.1: selecionar arquivos de entrada para o workflow baseado em critérios definidos
+        # OPTION 2.1: select the input files of the workflow by a criterion
         #
         # # workflow_input_files_by_count = select_input_files_for_workflow(
         #     FILE_COUNT_LIST, FILE_SELECTION_MODE, input_dir
         # )
 
         #
-        # OPÇÃO 2.2: definir manualmente os arquivos de entrada para o workflow
+        # OPTION 2.2: list the input files of the workflow by hand
         #
         # workflow_input_files_by_count = { 
         #     "2" : ["ORTHOMCL371", "ORTHOMCL1313"],

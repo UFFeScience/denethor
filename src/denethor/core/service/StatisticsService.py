@@ -7,7 +7,10 @@ class StatisticsService:
 
 
     def get_or_create(self, statistics_dict: dict) -> list[Statistics]:
-        
+        """Register the custom statistics that the database does not have yet, looked up by name.
+
+        A statistic that exists is kept as it is: a different description creates no row and changes none.
+        """
         statistics: list[Statistics] = []
 
         custom_statistics = statistics_dict["custom_statistics"]

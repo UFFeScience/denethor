@@ -8,6 +8,12 @@ class ProviderService:
 
 
     def get_or_create(self, providers_dict: dict) -> list[Provider]:
+        """Register the providers and their configurations that the database does not have yet.
+
+        A provider is looked up by its tag and a configuration by its provider and memory size. A row that exists
+        is kept as it is: a different name, timeout, vCPU or storage in ``providers_dict`` creates no row and
+        changes none. A new configuration takes the values of ``providers_dict``.
+        """
         providers: list[Provider] = []
 
         for prov in providers_dict:
@@ -21,7 +27,7 @@ class ProviderService:
 
             for conf in prov["configurations"]:
                 provider_conf_model = ProviderConfiguration(
-                    provider=provider_db,
+                    provider_id=provider_db.provider_id,
                     timeout=conf["timeout"],
                     # run metadata files written before workflow_spec.json name this key "cpu"
                     vcpu=conf["vcpu"] if "vcpu" in conf else conf["cpu"],
@@ -35,8 +41,6 @@ class ProviderService:
                 print(
                     f'{"Saving" if created_conf else "Retrieving"} Provider Configuration: {provider_conf_db}'
                 )
-
-                provider_db.configurations.append(provider_conf_db)
 
             providers.append(provider_db)
 

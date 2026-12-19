@@ -114,7 +114,7 @@ def execute_by_provider(
             payload=payload,
         )
 
-    # TODO: Ajustar aqui quando for implementar o invoker_ec2 de forma definitiva
+    # TODO: adjust here when invoker_ec2 is implemented for good
     elif provider == const.AWS_EC2:
         # return invoker_ec2.invoke(
         #     instance_dns=os.getenv("ec2_instance_dns"),

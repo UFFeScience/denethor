@@ -3,6 +3,8 @@ from denethor.core.repository.BaseRepository import BaseRepository
 from denethor.core.model.ExecutionFile import ExecutionFile
 
 class ExecutionFileRepository(BaseRepository):
+    natural_key = ('se_id', 'file_id', 'transfer_type')
+
     def __init__(self, session: Session):
         super().__init__(session=session, model=ExecutionFile)
 

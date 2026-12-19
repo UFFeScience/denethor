@@ -8,10 +8,10 @@ from run_workflow_utils import *
 from denethor.core.service import *
 from denethor.provenance import provenance_importer as dprov
 
-# Raiz do projeto
+# Project root
 project_root = Path(__file__).resolve().parent.parent
 
-# Mudar o diretório atual para a raiz do projeto
+# Change the current directory to the project root
 os.chdir(project_root)
 
 conf_path = os.path.join(project_root, "conf")
@@ -47,8 +47,7 @@ def main():
     #MEMORY_LIST = [128]
     ACTIVE_STEPS = None  # dont update active steps
     # FILE_COUNT_LIST = [4]
-    FILE_COUNT_LIST = [110, 120, 130, 140, 150]
-    # 160, 170, 180, 190, 200]
+    FILE_COUNT_LIST = [2, 5, 10]
     FILE_SELECTION_MODE = "first"  #  "first" or "random"
 
     workflow_input_files_by_count = select_input_files_for_workflow(

@@ -1,0 +1,191 @@
+[
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600329,
+        "message": "START RequestId: fa805401-320b-47bf-8651-bb21df5468ff Version: $LATEST\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216507084318577288654135596102204847468226299953153"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600420,
+        "message": "FILE_TRANSFER RequestId: fa805401-320b-47bf-8651-bb21df5468ff\t TransferType: consumed\t Action: download_from_s3\t FileName: tree_ORTHOMCL1.nexus\t Bucket: denethor\t FilePath: tree/tree_ORTHOMCL1.nexus\t LocalFilePath: /tmp/tree/tree_ORTHOMCL1.nexus\t FileSize: 339 bytes\t TransferDuration: 89.07923999998957 ms\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216509113686390354940841475852567658469123344171012"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600420,
+        "message": "CONSUMED_FILES_INFO RequestId: fa805401-320b-47bf-8651-bb21df5468ff\t FilesCount: 1 files\t FilesSize: 339 bytes\t TransferDuration: 89.07923999998957 ms\t ConsumedFiles: ['tree_ORTHOMCL1.nexus']\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216509113686390354940841475852567658469123344171013"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600422,
+        "message": "[INFO] 2025-04-25T17:20:00GMT SUBTREE_CONSTRUCTOR RequestId: fa805401-320b-47bf-8651-bb21df5468ff\t Duration: 1.2826150000364578 ms\t InputTree: ['tree_ORTHOMCL1.nexus']\t OutputSubtrees: ['tree_ORTHOMCL1_Inner1.nexus', 'tree_ORTHOMCL1_Inner2.nexus', 'tree_ORTHOMCL1_Inner3.nexus']\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216509158287880752002087758924004203765846356131851"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600422,
+        "message": "[INFO]\t2025-04-25T17:20:00.422Z\tfa805401-320b-47bf-8651-bb21df5468ff\tSUBTREE_CONSTRUCTOR RequestId: fa805401-320b-47bf-8651-bb21df5468ff\t Duration: 1.2826150000364578 ms\t InputTree: ['tree_ORTHOMCL1.nexus']\t OutputSubtrees: ['tree_ORTHOMCL1_Inner1.nexus', 'tree_ORTHOMCL1_Inner2.nexus', 'tree_ORTHOMCL1_Inner3.nexus']\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216509158287880752002087758924004203765846356131852"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600563,
+        "message": "FILE_TRANSFER RequestId: fa805401-320b-47bf-8651-bb21df5468ff\t TransferType: produced\t Action: upload_to_s3\t FileName: tree_ORTHOMCL1_Inner1.nexus\t Bucket: denethor\t FilePath: subtree/tree_ORTHOMCL1_Inner1.nexus\t LocalFilePath: /tmp/subtree/tree_ORTHOMCL1_Inner1.nexus\t FileSize: 185 bytes\t TransferDuration: 41.062635000002956 ms\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216512302692953744819950715460280647184818699370509"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600605,
+        "message": "FILE_TRANSFER RequestId: fa805401-320b-47bf-8651-bb21df5468ff\t TransferType: produced\t Action: upload_to_s3\t FileName: tree_ORTHOMCL1_Inner2.nexus\t Bucket: denethor\t FilePath: subtree/tree_ORTHOMCL1_Inner2.nexus\t LocalFilePath: /tmp/subtree/tree_ORTHOMCL1_Inner2.nexus\t FileSize: 185 bytes\t TransferDuration: 41.46833799995875 ms\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216513239324252083106122659960448098416001950547982"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600645,
+        "message": "FILE_TRANSFER RequestId: fa805401-320b-47bf-8651-bb21df5468ff\t TransferType: produced\t Action: upload_to_s3\t FileName: tree_ORTHOMCL1_Inner3.nexus\t Bucket: denethor\t FilePath: subtree/tree_ORTHOMCL1_Inner3.nexus\t LocalFilePath: /tmp/subtree/tree_ORTHOMCL1_Inner3.nexus\t FileSize: 339 bytes\t TransferDuration: 39.76384100002406 ms\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216514131354060024331048321389179004350462189764623"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600645,
+        "message": "PRODUCED_FILES_INFO RequestId: fa805401-320b-47bf-8651-bb21df5468ff\t FilesCount: 3 files\t FilesSize: 709 bytes\t TransferDuration: 122.29481399998576 ms\t Provider: aws_lambda\t  ProducedFiles: ['tree_ORTHOMCL1_Inner1.nexus', 'tree_ORTHOMCL1_Inner2.nexus', 'tree_ORTHOMCL1_Inner3.nexus']\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216514131354060024331048321389179004350462189764624"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600646,
+        "message": "END RequestId: fa805401-320b-47bf-8651-bb21df5468ff\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216514153654805222861671462924897276998823695745041"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600646,
+        "message": "REPORT RequestId: fa805401-320b-47bf-8651-bb21df5468ff\tDuration: 316.61 ms\tBilled Duration: 317 ms\tMemory Size: 1024 MB\tMax Memory Used: 112 MB\tInit Duration: 843.99 ms\t\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216514153654805222861671462924897276998823695745042"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600850,
+        "message": "START RequestId: 5a31bd85-fc83-481a-8222-527052ef2865 Version: $LATEST\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216518703006825723108792336211424897264570915749907"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600904,
+        "message": "FILE_TRANSFER RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\t TransferType: consumed\t Action: download_from_s3\t FileName: tree_ORTHOMCL256.nexus\t Bucket: denethor\t FilePath: tree/tree_ORTHOMCL256.nexus\t LocalFilePath: /tmp/tree/tree_ORTHOMCL256.nexus\t FileSize: 640 bytes\t TransferDuration: 53.11064400001442 ms\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216519907247066443762441979140211620276092238692372"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600904,
+        "message": "CONSUMED_FILES_INFO RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\t FilesCount: 1 files\t FilesSize: 640 bytes\t TransferDuration: 53.11064400001442 ms\t ConsumedFiles: ['tree_ORTHOMCL256.nexus']\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216519907247066443762441979140211620276092238692373"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600907,
+        "message": "[INFO]\t2025-04-25T17:20:00.907Z\t5a31bd85-fc83-481a-8222-527052ef2865\tSUBTREE_CONSTRUCTOR RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\t Duration: 3.0734460000303443 ms\t InputTree: ['tree_ORTHOMCL256.nexus']\t OutputSubtrees: ['tree_ORTHOMCL256_Inner1.nexus', 'tree_ORTHOMCL256_Inner2.nexus', 'tree_ORTHOMCL256_Inner3.nexus', 'tree_ORTHOMCL256_Inner4.nexus', 'tree_ORTHOMCL256_Inner5.nexus', 'tree_ORTHOMCL256_Inner6.nexus', 'tree_ORTHOMCL256_Inner7.nexus', 'tree_ORTHOMCL256_Inner8.nexus']\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216519974149302039354311403747366438221176756633623"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601600941,
+        "message": "[INFO] 2025-04-25T17:20:00GMT SUBTREE_CONSTRUCTOR RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\t Duration: 3.0734460000303443 ms\t InputTree: ['tree_ORTHOMCL256.nexus']\t OutputSubtrees: ['tree_ORTHOMCL256_Inner1.nexus', 'tree_ORTHOMCL256_Inner2.nexus', 'tree_ORTHOMCL256_Inner3.nexus', 'tree_ORTHOMCL256_Inner4.nexus', 'tree_ORTHOMCL256_Inner5.nexus', 'tree_ORTHOMCL256_Inner6.nexus', 'tree_ORTHOMCL256_Inner7.nexus', 'tree_ORTHOMCL256_Inner8.nexus']\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216520732374638789395498215961787708265467959967777"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601601066,
+        "message": "FILE_TRANSFER RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\t TransferType: produced\t Action: upload_to_s3\t FileName: tree_ORTHOMCL256_Inner1.nexus\t Bucket: denethor\t FilePath: subtree/tree_ORTHOMCL256_Inner1.nexus\t LocalFilePath: /tmp/subtree/tree_ORTHOMCL256_Inner1.nexus\t FileSize: 187 bytes\t TransferDuration: 58.85867999995753 ms\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216523519967788605723390907926571789310656207519778"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601601101,
+        "message": "FILE_TRANSFER RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\t TransferType: produced\t Action: upload_to_s3\t FileName: tree_ORTHOMCL256_Inner2.nexus\t Bucket: denethor\t FilePath: subtree/tree_ORTHOMCL256_Inner2.nexus\t LocalFilePath: /tmp/subtree/tree_ORTHOMCL256_Inner2.nexus\t FileSize: 245 bytes\t TransferDuration: 35.145760999967024 ms\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216524300493870554295200861676711332003308916834339"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601601137,
+        "message": "FILE_TRANSFER RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\t TransferType: produced\t Action: upload_to_s3\t FileName: tree_ORTHOMCL256_Inner3.nexus\t Bucket: denethor\t FilePath: subtree/tree_ORTHOMCL256_Inner3.nexus\t LocalFilePath: /tmp/subtree/tree_ORTHOMCL256_Inner3.nexus\t FileSize: 301 bytes\t TransferDuration: 35.64334999998664 ms\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216525103320697701397633956962569147344323132129316"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601601178,
+        "message": "FILE_TRANSFER RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\t TransferType: produced\t Action: upload_to_s3\t FileName: tree_ORTHOMCL256_Inner4.nexus\t Bucket: denethor\t FilePath: subtree/tree_ORTHOMCL256_Inner4.nexus\t LocalFilePath: /tmp/subtree/tree_ORTHOMCL256_Inner4.nexus\t FileSize: 191 bytes\t TransferDuration: 41.25103000001218 ms\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216526017651250841153182759927018325927144877326373"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601601223,
+        "message": "FILE_TRANSFER RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\t TransferType: produced\t Action: upload_to_s3\t FileName: tree_ORTHOMCL256_Inner5.nexus\t Bucket: denethor\t FilePath: subtree/tree_ORTHOMCL256_Inner5.nexus\t LocalFilePath: /tmp/subtree/tree_ORTHOMCL256_Inner5.nexus\t FileSize: 421 bytes\t TransferDuration: 44.8468440000056 ms\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216527021184784775031224129034340595103412646445094"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601601264,
+        "message": "FILE_TRANSFER RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\t TransferType: produced\t Action: upload_to_s3\t FileName: tree_ORTHOMCL256_Inner6.nexus\t Bucket: denethor\t FilePath: subtree/tree_ORTHOMCL256_Inner6.nexus\t LocalFilePath: /tmp/subtree/tree_ORTHOMCL256_Inner6.nexus\t FileSize: 481 bytes\t TransferDuration: 40.95625000002201 ms\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216527935515337914786772931998789773686234391642151"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601601306,
+        "message": "FILE_TRANSFER RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\t TransferType: produced\t Action: upload_to_s3\t FileName: tree_ORTHOMCL256_Inner7.nexus\t Bucket: denethor\t FilePath: subtree/tree_ORTHOMCL256_Inner7.nexus\t LocalFilePath: /tmp/subtree/tree_ORTHOMCL256_Inner7.nexus\t FileSize: 539 bytes\t TransferDuration: 41.70807899998863 ms\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216528872146636253072944876498957224917417642819624"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601601341,
+        "message": "FILE_TRANSFER RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\t TransferType: produced\t Action: upload_to_s3\t FileName: tree_ORTHOMCL256_Inner8.nexus\t Bucket: denethor\t FilePath: subtree/tree_ORTHOMCL256_Inner8.nexus\t LocalFilePath: /tmp/subtree/tree_ORTHOMCL256_Inner8.nexus\t FileSize: 640 bytes\t TransferDuration: 34.36368999996375 ms\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216529652672718201644754830249096767610070352134185"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601601341,
+        "message": "PRODUCED_FILES_INFO RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\t FilesCount: 8 files\t FilesSize: 3005 bytes\t TransferDuration: 332.77368399990337 ms\t Provider: aws_lambda\t  ProducedFiles: ['tree_ORTHOMCL256_Inner1.nexus', 'tree_ORTHOMCL256_Inner2.nexus', 'tree_ORTHOMCL256_Inner3.nexus', 'tree_ORTHOMCL256_Inner4.nexus', 'tree_ORTHOMCL256_Inner5.nexus', 'tree_ORTHOMCL256_Inner6.nexus', 'tree_ORTHOMCL256_Inner7.nexus', 'tree_ORTHOMCL256_Inner8.nexus']\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216529652672718201644754830249096767610070352134186"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601601342,
+        "message": "END RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216529674973463400175377971784815040258431858114603"
+    },
+    {
+        "logStreamName": "2025/04/25/[$LATEST]b108034927e7425b829552af44acecb0",
+        "timestamp": 1745601601342,
+        "message": "REPORT RequestId: 5a31bd85-fc83-481a-8222-527052ef2865\tDuration: 491.57 ms\tBilled Duration: 492 ms\tMemory Size: 1024 MB\tMax Memory Used: 112 MB\t\n",
+        "ingestionTime": 1745601602602,
+        "eventId": "38928216529674973463400175377971784815040258431858114604"
+    }
+]

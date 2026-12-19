@@ -23,29 +23,22 @@ def retrieve_logs(
         str: The name of the log file with path.
     """
 
-    log_path = env_properties.get("denethor").get("log.path")
-    log_file_name = env_properties.get("denethor").get("log.file")
-
-    log_path = log_path.replace("[provider_tag]", provider.provider_tag)
-    log_file_name = log_file_name.replace(
-        "[execution_tag]", workflow_execution.execution_tag
+    log_file = log_file_path(
+        provider.provider_tag, workflow_execution.execution_tag, activity_name, memory, env_properties
     )
-    
     function_name = activity_name + f"_{memory}"
-    log_file_name = log_file_name.replace("[activity_name]", function_name)
-    log_file = os.path.join(log_path, log_file_name)
 
     log_group_name = f"/aws/lambda/{function_name}"
 
     # Offline import: read the log file saved by a previous retrieval and never call CloudWatch.
     if const.is_offline():
-        for candidate in (log_file, du.sanitize(log_file)):
-            if os.path.isfile(candidate):
-                print(f"Offline mode: reading the saved log file {candidate}")
-                return candidate
-        raise FileNotFoundError(
-            f"Offline mode: log file not found: {log_file} (function {function_name})"
-        )
+        saved = saved_log_file(log_file)
+        if saved is None:
+            raise FileNotFoundError(
+                f"Offline mode: log file not found: {log_file} (function {function_name})"
+            )
+        print(f"Offline mode: reading the saved log file {saved}")
+        return saved
 
     start_time_ms = workflow_execution.get_start_time_ms()
     end_time_ms = workflow_execution.get_end_time_ms()
@@ -64,6 +57,32 @@ def retrieve_logs(
     )
 
     return log_file
+
+
+def log_file_path(
+    provider_tag: str,
+    execution_tag: str,
+    activity_name: str,
+    memory: int,
+    env_properties: Dict[str, str],
+) -> str:
+    """Path of the log file of one function (``<activity>_<memory>``) in one execution, from ``env_properties``."""
+    log_path = env_properties.get("denethor").get("log.path")
+    log_file_name = env_properties.get("denethor").get("log.file")
+
+    log_path = log_path.replace("[provider_tag]", provider_tag)
+    log_file_name = log_file_name.replace("[execution_tag]", execution_tag)
+    log_file_name = log_file_name.replace("[activity_name]", activity_name + f"_{memory}")
+    return os.path.join(log_path, log_file_name)
+
+
+def saved_log_file(log_file: str):
+    """The saved log file for ``log_file`` (its name as written, or sanitized as ``save_log_file`` writes it), or
+    ``None`` when neither exists."""
+    for candidate in (log_file, du.sanitize(log_file)):
+        if os.path.isfile(candidate):
+            return candidate
+    return None
 
 
 def get_all_log_events(

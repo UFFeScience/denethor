@@ -4,10 +4,10 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.exc import OperationalError
 
-# Carregar variáveis de ambiente do arquivo .env
+# Load the environment variables of the .env file
 load_dotenv()
 
-# Parâmetros de conexão a partir das variáveis de ambiente
+# Connection parameters, from the environment variables
 HOST = os.getenv('DENETHOR_DB_HOST')
 PORT = os.getenv('DENETHOR_DB_PORT')
 DATABASE = os.getenv('DENETHOR_DB_DATABASE')
@@ -17,7 +17,7 @@ PASSWORD = os.getenv('DENETHOR_DB_PASSWORD')
 class Connection:
     def __init__(self):
         self.db_url = f'postgresql://{USER}:{PASSWORD}@{HOST}:{PORT}/{DATABASE}'
-        self.engine = create_engine(self.db_url, connect_args={"connect_timeout": 5})  # Timeout de 5 segundos
+        self.engine = create_engine(self.db_url, connect_args={"connect_timeout": 5})  # 5-second connection timeout
         self.Session = sessionmaker(bind=self.engine)
 
     def simple_test(self):
@@ -35,7 +35,7 @@ class Connection:
                 result = connection.execute(text("SELECT NOW()"))
                 current_datetime = result.fetchone()[0]
 
-                # Obtenha o SGBD e a versão
+                # Database server and version
                 result = connection.execute(text("SELECT version()"))
                 db_version = result.fetchone()[0]
 
@@ -56,4 +56,4 @@ class Connection:
             print(f"Connected to database. Current datetime: {connection_info['current_datetime']}, DB Version: {connection_info['db_version']}")
             return self.Session()
         else:
-            raise ConnectionError(f"Não foi possível conectar ao banco de dados: {connection_info['error']}")
+            raise ConnectionError(f"Could not connect to the database: {connection_info['error']}")

@@ -3,6 +3,8 @@ from denethor.core.repository.BaseRepository import BaseRepository
 from denethor.core.model.Provider import Provider
 
 class ProviderRepository(BaseRepository):
+    natural_key = ('provider_tag',)
+
     def __init__(self, session: Session):
         super().__init__(session=session, model=Provider)
     
