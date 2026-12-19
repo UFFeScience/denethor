@@ -1,8 +1,12 @@
-import boto3
+"""Download every object under a prefix of an S3 bucket to a local folder.
+
+Usage: python scripts/aws/download_all_s3_files.py <bucket> <prefix> <destination folder>
+"""
+import argparse
 import os
 
 import boto3
-import os
+
 
 def download_files_from_path(bucket_name, bucket_path, destination_folder):
     # Cria um cliente S3
@@ -32,12 +36,14 @@ def download_files_from_path(bucket_name, bucket_path, destination_folder):
     print("Download concluído.")
 
 
-# Exemplo de uso
-bucket_name = 'denethor'
-bucket_path = 'tree'  # Exemplo: 'pasta/subpasta/'
-destination_folder = 'resources/data/tree_files'
-download_files_from_path(bucket_name, bucket_path, destination_folder)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Download every object under a prefix of an S3 bucket.")
+    parser.add_argument("bucket", help="name of the S3 bucket")
+    parser.add_argument("prefix", help="key prefix of the objects to download (e.g. tree)")
+    parser.add_argument("destination", help="local folder that receives the objects (e.g. resources/data/tree_files)")
+    args = parser.parse_args(argv)
+    download_files_from_path(args.bucket, args.prefix, args.destination)
 
-bucket_path = 'subtree'  # Exemplo: 'pasta/subpasta/'
-destination_folder = 'resources/data/subtree_files'
-download_files_from_path(bucket_name, bucket_path, destination_folder)
+
+if __name__ == "__main__":
+    main()

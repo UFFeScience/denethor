@@ -3,7 +3,8 @@
 Three guarantees hold for every test, whatever it imports:
 
 * the database variables of the environment are removed and the AWS credentials are dummies;
-* a request to AWS or an SSH connection fails immediately;
+* a request to AWS, an SSH connection or a socket to another machine fails immediately, from the moment this file is
+  imported: a call left at module level in a test file fails during collection, before it leaves the machine;
 * a database connection that does not go to the scratch server started for the tests is forced read-only.
 
 Fixtures
@@ -14,6 +15,7 @@ Fixtures
 from __future__ import annotations
 
 import os
+import socket
 from pathlib import Path
 
 # ---- environment: must run before anything from denethor is imported -------------------------------------------
@@ -48,28 +50,66 @@ def _guarded_connect(*args, **kwargs):
 psycopg2.connect = _guarded_connect
 
 
-# ---- network guards --------------------------------------------------------------------------------------------
-@pytest.fixture(autouse=True)
-def _no_network(monkeypatch):
-    def refuse_aws(self, request, *args, **kwargs):
-        raise AssertionError(f"unexpected request to AWS during a test: {request.method} {request.url}")
+# ---- network guards: installed at import time, so they also hold while the test modules are collected --------
+_LOOPBACK_HOSTS = {None, "", "localhost", "127.0.0.1", "::1"}
 
-    def refuse_ssh(self, hostname, *args, **kwargs):
-        raise AssertionError(f"unexpected SSH connection during a test: {hostname}")
 
-    try:
-        import botocore.httpsession
+def _refuse_aws(self, request, *args, **kwargs):
+    raise AssertionError(f"unexpected request to AWS during the tests: {request.method} {request.url}")
 
-        monkeypatch.setattr(botocore.httpsession.URLLib3Session, "send", refuse_aws)
-    except ImportError:
-        pass
-    try:
-        import paramiko
 
-        monkeypatch.setattr(paramiko.SSHClient, "connect", refuse_ssh)
-    except ImportError:
-        pass
-    yield
+def _refuse_ssh(self, hostname, *args, **kwargs):
+    raise AssertionError(f"unexpected SSH connection during the tests: {hostname}")
+
+
+def _is_loopback(host) -> bool:
+    if isinstance(host, bytes):
+        host = host.decode("ascii", "replace")
+    return host in _LOOPBACK_HOSTS or (isinstance(host, str) and host.startswith("127."))
+
+
+def _checked_address(sock, address):
+    if sock.family in (socket.AF_INET, socket.AF_INET6) and not _is_loopback(address[0]):
+        raise AssertionError(f"unexpected network connection during the tests: {address!r}")
+
+
+_real_socket_connect = socket.socket.connect
+_real_socket_connect_ex = socket.socket.connect_ex
+_real_getaddrinfo = socket.getaddrinfo
+
+
+def _guarded_socket_connect(self, address):
+    _checked_address(self, address)
+    return _real_socket_connect(self, address)
+
+
+def _guarded_socket_connect_ex(self, address):
+    _checked_address(self, address)
+    return _real_socket_connect_ex(self, address)
+
+
+def _guarded_getaddrinfo(host, *args, **kwargs):
+    if not _is_loopback(host):
+        raise AssertionError(f"unexpected name lookup during the tests: {host!r}")
+    return _real_getaddrinfo(host, *args, **kwargs)
+
+
+socket.socket.connect = _guarded_socket_connect
+socket.socket.connect_ex = _guarded_socket_connect_ex
+socket.getaddrinfo = _guarded_getaddrinfo
+
+try:
+    import botocore.httpsession
+
+    botocore.httpsession.URLLib3Session.send = _refuse_aws
+except ImportError:
+    pass
+try:
+    import paramiko
+
+    paramiko.SSHClient.connect = _refuse_ssh
+except ImportError:
+    pass
 
 
 # ---- fixtures --------------------------------------------------------------------------------------------------
