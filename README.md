@@ -110,7 +110,7 @@ The bundled workflow builds phylogenetic trees from protein sequences and mines 
 | 3 | `maf_database_creator` | Compares subtrees from different trees, counting shared leaves, and writes a partial MAF database (subtree pair frequency matrix). | `for_each_input` |
 | 4 | `maf_database_aggregator` | Merges the partial MAF databases into the final one and reports the maximum MAF value. | `for_all_inputs` |
 
-**Input data:** `resources/data/full_dataset/` holds 201 FASTA files of protein sequences named after OrthoMCL ortholog groups (`ORTHOMCL1`, `ORTHOMCL256`, …), about 1.2 MB in total. Trees are written in Nexus format by default (Newick is also supported through `data_format` in `conf/env.properties`). The trees and subtrees produced from the 201 files are in `resources/data/tree_files/` and `resources/data/subtree_files/`.
+**Input data:** `resources/data/full_dataset/` holds 201 FASTA files of protein sequences named after OrthoMCL ortholog groups (`ORTHOMCL1`, `ORTHOMCL256`, …), about 800 KB in total. Trees are written in Nexus format by default (Newick is also supported through `data_format` in `conf/env.properties`). The trees and subtrees produced from the 201 files are in `resources/data/tree_files/` and `resources/data/subtree_files/`.
 
 ## Repository structure
 
@@ -125,11 +125,12 @@ denethor/
 │   │   ├── tree_files/          # Trees built from the 201 files
 │   │   ├── subtree_files/       # Subtrees extracted from those trees
 │   │   └── instance_files/      # Scheduling instances generated from the recorded executions
-│   ├── libs/                    # ClustalW 2.1 binaries (Linux x86-64 and Windows)
+│   ├── libs/                    # ClustalW 2.1 binaries (Linux x86-64 and Windows), with origin and license
 │   └── logs/                    # Execution logs and run metadata (aws_lambda, aws_ec2, local)
 ├── scripts/
 │   ├── aws/                     # Environment loading, IAM, Lambda layers/functions, EC2 management
-│   └── reproduce.sh             # Reproduction of the published results without AWS
+│   ├── reproduce.sh             # Reproduction of the published results without AWS
+│   └── verify_import_from_logs.sh  # Import of the archived logs compared with the dump of 2025-06-29
 ├── src/
 │   ├── denethor/                # Core library
 │   │   ├── core/                # Data model, repositories, services, DB connection, logger
@@ -242,7 +243,7 @@ AWS_REGION=sa-east-1
 
 # Lambda (bash arrays, read by the deployment scripts)
 LAMBDA_FUNCTION_NAMES=(tree_constructor subtree_constructor maf_database_creator maf_database_aggregator)
-LAMBDA_DEFAULT_TIMEOUTS=(30 30 30 30)
+LAMBDA_DEFAULT_TIMEOUTS=(900 900 900 900)
 LAMBDA_DEFAULT_MEMORY=(128 128 128 128)
 LAMBDA_MEMORY_SIZES=(128 256 512 1024 2048)
 BASE_LAYER_NAME=base_layer
@@ -332,6 +333,14 @@ The script (1) restores the database into a new one, (2) runs the 15 queries of 
 
 The queries, their outputs and timings are described in [database/thesis_queries/README.md](database/thesis_queries/README.md) and [database/article_queries/README.md](database/article_queries/README.md); the database, its execution groups and the CSV export in [database/README.md](database/README.md).
 
+**Measured and estimated durations.** Part of the durations in the final state are estimates, set by the rules that [database/adjustments/README.md](database/adjustments/README.md) describes in the sections "The subtree cache in `maf_database_creator`" and "The transfer in EC2 executions":
+
+- the input transfer of `maf_database_creator` on AWS Lambda, recorded as zero because the subtrees were packaged with the function, is the mean download time of the size range of each file in `file_metrics`, added to the transfer, the duration and the billed duration of the activation (before the dump in execution groups 1 to 3, by adjustment 02 in group 4);
+- the transfers of the 38 executions on Amazon EC2, which read and wrote the disk of the instance, are the mean of the same file and transfer type in the Lambda executions, added to the duration of each activation (adjustment 06);
+- `workflow_execution.duration` of the 228 executions of groups 1 to 4 is the measured wall-clock time plus these additions (adjustment 05).
+
+The other durations are as measured, and the measured values of what the adjustments change are kept in the dump of 2025-06-29 (for groups 1 to 3, in `service_execution.original_values`). The difference can be large: `tree_constructor` on EC2 has a mean duration of 268.79 ms, of which 144.07 ms without transfers, and query Q7 gives 5,852.6 s for the EC2 execution with n = 100 (`we_id` 302), whose measured wall-clock time was 151.5 s.
+
 ## Running on AWS Lambda
 
 ### 1. Configure the AWS CLI
@@ -384,14 +393,14 @@ cd scripts/aws/lambda
 ./deploy_lambda_function_menu.sh
 
 # Or one configuration at a time (-a true appends the memory size to the function name)
-./deploy_lambda_function.sh -f tree_constructor -r sa-east-1 -t 30 -m 128 -a true
+./deploy_lambda_function.sh -f tree_constructor -r sa-east-1 -t 900 -m 128 -a true
 ```
 
 The scripts always use the latest version of both layers. If the function already exists, its code and configuration are updated. Timeouts must be between 30 and 900 seconds, the Lambda maximum; the published executions used 900.
 
 ### 6. Run the workflow
 
-Set the sweep at the top of `main()` in `src/run_workflow_on_aws_lambda.py`:
+The sweep is set at the top of `main()` in `src/run_workflow_on_aws_lambda.py`, with these values; edit them for another sweep:
 
 ```python
 PROVIDER = const.AWS_LAMBDA
@@ -401,7 +410,7 @@ FILE_SELECTION_MODE = "first"               # "first" or "random"
 ACTIVE_STEPS = None                         # or a list of activity names to run
 ```
 
-Then, from the repository root:
+From the repository root:
 
 ```bash
 python src/run_workflow_on_aws_lambda.py
@@ -466,7 +475,7 @@ psql -d denethor -f database/maintenance/database_views.sql
 psql -d denethor -f database/maintenance/database_procs.sql
 ```
 
-Then set the `DENETHOR_DB_*` variables in `.env`. To start from the published executions instead of an empty database, restore the dump of `database/final_state/` ([Reproducing the published results](#reproducing-the-published-results)).
+Then set the `DENETHOR_DB_*` variables in `.env`. To start from the published executions instead of an empty database, restore the dump of `database/final_state/` ([Reproducing the published results](#reproducing-the-published-results)); importing an archived run into it writes nothing, because its executions are already there.
 
 These scripts create the tables and views of the published database, except the table `file_metrics`, which belongs to [the file_metrics utility](#the-file_metrics-utility).
 
@@ -476,13 +485,17 @@ These scripts create the tables and views of the published database, except the 
 python src/import_provenace_using_metadata_file.py resources/logs/aws_lambda/run_metadata_<timestamp>.json
 ```
 
-The argument is the path of the metadata file, or its name inside `--metadata-dir` (default: `resources/logs/aws_ec2`). For each execution in the file, the importer registers the provider, workflow, activities and statistics (if new), creates the workflow execution, and then, for every active step, retrieves and parses the logs and stores service executions, files, transfers and statistics.
+Each argument is a run metadata file or a folder; a folder imports every run metadata file in it and skips the other JSON files (logs converted to JSON, run summaries). Both layouts of the archive are read: one file per group of executions (`run_metadata_<timestamp>.json`) and one file per execution (`wetag_<ms>_<n>_files__<memory>_memory.json`, runs 1 to 3). A block that a file does not carry (runs 1 and 2 have no provider, workflow or statistics block) comes from `conf/workflow_spec.json`.
 
-With `--offline`, the importer never calls AWS: it reads the log files that an earlier import saved, from the folder of the metadata file or from `--logs-dir`. This is how a run archived under `resources/logs/` is imported again without an AWS account:
+For each execution, the importer registers the providers, configurations, workflow, activities and statistics it does not find, then the workflow execution, and then, for every active step, retrieves and parses the logs and stores the activations with their files, transfers and statistics. Each row is looked up by its natural key: the execution by `execution_tag`, an activation by its request id within the execution, a configuration by provider and memory size, the provider by tag, the workflow, activities and statistics by name. What is found is kept as it is, so importing a run again writes nothing, and importing a metadata file that has gained executions adds only the new ones. Each activation is written in one transaction with its transfers and statistics: if an import stops, what was committed stays, and running the same command again imports what is missing. The output ends with the activations imported and already recorded for each execution.
+
+With `--offline`, the importer never calls AWS: it reads the log files that an earlier import saved, from the folder of each metadata file or from `--logs-dir`, writes nothing next to them, and checks that the log of every active step exists before the first write of an execution. This is how a run archived under `resources/logs/` is imported again without an AWS account:
 
 ```bash
-python src/import_provenace_using_metadata_file.py <run folder>/run_metadata_<timestamp>.json --offline
+python src/import_provenace_using_metadata_file.py resources/logs/aws_lambda/run_1__first_n_files_002_to_050 --offline
 ```
+
+The offline import covers the 228 executions of groups 1 to 4 (folders `run_1` to `run_4` of `resources/logs/aws_lambda/` and `resources/logs/aws_ec2/`); the test executions (`we_id` 1 to 67) and the table `file_metrics` are not covered. The result is the database before the adjustments: it equals the dump of 2025-06-29 (`database/backup_29-06-2025/`) apart from the 642,400 duplicated transfer rows of the dump and the estimated input transfer of `maf_database_creator` on Lambda in groups 1 to 3, where the logs hold the measured value. It is not the published database, which is that dump after the adjustments of `database/adjustments/`; the adjustments address rows by identifier and are written for the dump. `scripts/verify_import_from_logs.sh` runs this comparison (about 30 minutes). A configuration the database lacks takes the values of the file it comes from, so in an empty database the configurations come from `conf/workflow_spec.json` when runs 1 or 2 are imported first.
 
 ### Data model
 
@@ -564,17 +577,17 @@ PYTHONPATH=src python src/generate_instances.py 68-134 --list
 PYTHONPATH=src python src/generate_instances.py 68-72 124 --output-dir resources/data/instance_files
 ```
 
-Find the IDs of the executions to combine (`we_id` in `workflow_execution`) with `--list`; the execution groups are listed in [database/README.md](database/README.md). Files are named `I<inputs>_T<tasks>_C<configs>_D<data>_VM<vms>__fx<we_ids>__vm<we_ids>.txt`. The generator stops if an input set lacks the VM time, a configuration or a file.
+Find the IDs of the executions to combine (`we_id` in `workflow_execution`) with `--list`; the execution groups are listed in [database/README.md](database/README.md). Files are named `I<inputs>_T<tasks>_C<configs>_D<data>_VM<vms>__fx<we_ids>__vm<we_ids>.txt`. The generator stops with an error when an execution given alone does not exist or has no activations, when an input set has no function execution or no VM execution, and when the sections of the instance do not agree (for example, a task without computation time in the VM executions, or not run in every configuration found). It does not check that every Lambda configuration is there: `68-71 124` (four of the five memory sizes) writes an instance with four configurations.
 
 | Option | Meaning |
 | --- | --- |
-| `--limits` | Rule for the time and cost limits of the header: `rational` (default), the makespan of the cheapest plan and the cost of the fastest one, plus `--margin` (default 0.25); `sequential`, the longest execution and the dearest configuration measured |
+| `--limits` | Rule for the time and cost limits of the header: `rational` (default), the makespan of the plan aimed at cost and the cost of the plan aimed at time, widened by `--margin` (default 0.25) so that no feasible schedule is excluded ([docs/instance_file_format.md](docs/instance_file_format.md)); `sequential`, the longest execution and the dearest configuration measured |
 | `--max-time`, `--max-cost` | Write these limits in the header instead |
 | `--layout` | `full` (default): every digit of the measured values; `fixed`: 10 decimal places in times, 14 in costs |
 | `--gb-second-price`, `--request-price` | Function prices (defaults: USD 0.0000166667 per GB-second and USD 0.0000002 per request) |
 | `--dsn` | SQLAlchemy URL of the database (default: the `.env` file) |
 
-`resources/data/instance_files/phylotreeminer/` holds the 38 instances of the published executions, with a manifest (`instances.csv`) that gives, for each one, the executions it comes from and its SHA-256.
+`resources/data/instance_files/phylotreeminer/` holds the 38 instances of the published executions, with a manifest (`instances.csv`) that gives, for each one, the executions it comes from and its SHA-256. The thesis uses 42 instances: these 38, measured, and four larger ones (`I125_T376`, `I150_T451`, `I175_T526` and `I201_T604`), extrapolated from these executions and not in this repository. The files `I060` to `I100` replace the ones of release V1.0, which were generated from the database with the duplicated rows of `execution_file` and were inconsistent ([phylotreeminer/README.md](resources/data/instance_files/phylotreeminer/README.md)). The earlier instance sets, removed from this release, remain in tag V1.0, under `resources/data/instance_files/`.
 
 ### Validation and cost analysis
 
@@ -613,7 +626,7 @@ The repository includes the raw data of the experiments run with Denethor, so th
 python -m pytest
 ```
 
-The 56 tests cover the provenance exporter, its command-line script, the instance generator and the reader of the workflow specification, and run in about 20 seconds. They make no request to AWS. The tests that need a database start a scratch PostgreSQL server in a temporary folder, so `initdb` and `pg_ctl` must be installed (set `DENETHOR_TEST_PG_BIN` to their folder if they are not found); without them, those tests are skipped.
+The tests cover the provenance exporter, its command-line script, the provenance importer (offline, from short logs cut from the archived ones), the instance generator and the reader of the workflow specification, and run in about 45 seconds. They make no request to AWS. The tests that need a database start a scratch PostgreSQL server in a temporary folder, so `initdb` and `pg_ctl` must be installed (set `DENETHOR_TEST_PG_BIN` to their folder if they are not found); without them, those tests are skipped.
 
 ## Further documentation
 
@@ -626,14 +639,14 @@ The 56 tests cover the provenance exporter, its command-line script, the instanc
 | [docs/reproducing.md](docs/reproducing.md) | Reproducing the published results without an AWS account, step by step |
 | [docs/1_aws_setup.md](docs/1_aws_setup.md) | Installing the AWS CLI and checking your account |
 | [docs/2_aws_bucket.md](docs/2_aws_bucket.md) | Creating the S3 bucket and uploading the dataset |
-| [docs/3_aws_lambda.md](docs/3_aws_lambda.md) | Creating the IAM role, layers and functions by hand |
+| [docs/3_aws_lambda.md](docs/3_aws_lambda.md) | What the deployment scripts create: IAM role, layers and functions |
 | [docs/instance_file_format.md](docs/instance_file_format.md) | Instance file format, field by field |
 | [docs/vm_pricing_note.md](docs/vm_pricing_note.md) | The VM panel of the instances and its prices |
 | [docs/repository_domains.md](docs/repository_domains.md) | The parts of the repository and how they relate |
 
 ## Known limitations
 
-- The run and import scripts take their parameters (provider, memory sizes, file counts, metadata file) as constants in the scripts rather than on the command line; `src/export_provenance.py` and `src/generate_instances.py` take command-line options.
+- The run scripts take their parameters (provider, memory sizes, file counts) as constants in `main()` rather than on the command line; the import script, `src/export_provenance.py` and `src/generate_instances.py` take command-line options.
 - The EC2 provider runs the handlers on the machine where the script is started; there is no remote invocation from a separate orchestrator yet.
 - Provenance import supports the `aws_lambda` and `aws_ec2` providers; local runs produce logs and metadata but are not imported.
 - The Lambda functions use the `python3.10` runtime, on which the published executions ran. AWS deprecated it on 31 October 2026 and will block the creation of new functions with it; a new deployment needs a later runtime, which this release has not been tested on.

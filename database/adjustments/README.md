@@ -50,6 +50,10 @@ psql -d denethor -v ON_ERROR_STOP=1 -f 12_translate_text_values.sql
 
 ## The scripts
 
+> The table is in numeric order; apply the scripts in the order of the block above. Run before 06, 05 ends without
+> error but prints 190 reconstructed executions instead of 228 and leaves `workflow_execution.duration` of the 38 EC2
+> executions at the measured value; running 05 again after 06 corrects it.
+
 | Script | What it does | Expected result | How to undo |
 | :--- | :--- | :--- | :--- |
 | `01_post_restore_adjustments.sql` | (1) Timeout of the Lambda configurations = 900 s: the dump has the nominal values of the former `conf/provider.json` (30, 45 and 300 s), and what was deployed was the AWS maximum (there are activations of `maf_database_creator` at 128 MB with 91.7 s without error). (2) Removes the 642,400 duplicated rows of `execution_file` (pairs identical in `se_id`, `file_id` and `transfer_type`, all of `maf_database_creator` on Lambda, `consumed`, `we` 280–297), keeping the one with the larger `ef_id` of each pair in `execution_file_duplicates_removed`. (3) Creates the views `vw_file`, `vw_execution_file_detail` and `vw_function_catalog` (definitions also in `../maintenance/database_views.sql`). | 5 configurations adjusted; 642,400 duplicates kept and removed; `execution_file` with 1,833,234 rows, no duplicated group and no activation with `consumed_files_count` different from its `consumed` rows. | `INSERT INTO execution_file SELECT * FROM execution_file_duplicates_removed`; timeout back to 30, 45, 300, 300 and 300 s; `DROP VIEW` of the three views. |

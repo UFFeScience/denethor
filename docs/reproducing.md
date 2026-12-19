@@ -8,7 +8,7 @@ needed: everything runs on the provenance database that the repository distribut
 | Step | Component | What is compared |
 | :--- | :--- | :--- |
 | 1 | Provenance database | The dump of the database in its final state (`database/final_state/`) is restored into a new database. |
-| 2 | Queries | The 15 queries of `database/thesis_queries/` and `database/article_queries/` run again, and each result is compared with the saved output: column names, number of rows and every value. |
+| 2 | Queries | The 15 queries of `database/thesis_queries/` and `database/article_queries/` run again, and each result is compared with the saved output: column names, number of rows and every value (numbers to within 10⁻⁹, as described in [database/thesis_queries/README.md](../database/thesis_queries/README.md); the same rows in another order count as a match, marked `ok*`). |
 | 3 | Provenance Exporter | The derivation path of the input file `ORTHOMCL625` in the execution `wetag_1745267033712` is exported as PROV-N and compared, byte by byte, with `database/article_queries/outputs/derivation_path_ORTHOMCL625.provn`. |
 | 4 | Instance generator | The scheduling instance of the two-file input set (Lambda executions 68 to 72 and EC2 execution 124) is generated and compared, byte by byte, with `resources/data/instance_files/phylotreeminer/I002_T7_C5_D18_VM5.txt`. |
 
@@ -87,7 +87,9 @@ The database in its final state is the dump of the database as recorded (`databa
 adjustment scripts of `database/adjustments/` applied in order. Each script states what it changes, why, the result
 it must print and how to undo it ([database/adjustments/README.md](../database/adjustments/README.md)).
 Restoring the first dump and applying the scripts leads to the content of the final-state dump, up to
-floating-point rounding (relative difference of about 1e-14).
+floating-point rounding (relative difference below 1e-13), the application time recorded in `file_original_values`
+and the last values of three sequences (`execution_file_ef_id_seq`, `execution_statistics_es_id_seq` and
+`service_execution_se_id_seq`), which differ.
 
 The schema of the final state is in [database/schema.sql](../database/schema.sql): the ten tables of the
 provenance model, two tables with the parameters of the instance generator (`vm_configurations` and

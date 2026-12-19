@@ -67,7 +67,7 @@ For example, `I002_T7_C5_D18_VM5__fx68-72__vm124.txt`. The published instances i
   function (reads and writes in parallel)    ceil(max(read)) + ceil(init + cpu) + ceil(max(write))
   ```
 
-  Both limits are widened by a margin (`--margin`, 25% by default).
+  Both limits are widened by a margin (`--margin`, 25% by default), so that they do not exclude feasible schedules. The limits also normalize the two terms of the objective function of the scheduler, and values far above the measured times and costs would distort that normalization.
 - `sequential`: what was measured. The time limit is the longest sequential running time among the executions (sum of the durations and of the initialization times of the tasks), and the cost limit is the highest function cost among the configurations.
 
 `--max-time` and `--max-cost` write given limits in the header instead.

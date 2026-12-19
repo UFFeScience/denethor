@@ -25,6 +25,14 @@ psql -d denethor -c "ANALYZE"
 Control counts: 267 workflow executions (259 with activations), 23,672 activations, 1,833,234 rows in
 `execution_file` and 1,437 files, all with SHA-256.
 
+Part of the durations in this state are estimated, not measured: the input transfer of `maf_database_creator` on
+AWS Lambda (the mean download time of the size range of each file in `file_metrics`; before the dump in groups 1 to
+3, adjustment 02 in group 4), the transfers of the 38 executions on AWS EC2 (the mean of the same file in the Lambda
+executions, adjustment 06) and, with them, `workflow_execution.duration` (adjustment 05). For example, Q7 gives
+5,852.6 s for the EC2 execution with n = 100 (`we_id` 302), whose measured wall-clock time was 151.5 s. The measured
+values are kept in the dump of 2025-06-29; the rules are in [../adjustments/README.md](../adjustments/README.md),
+sections "The subtree cache in `maf_database_creator`" and "The transfer in EC2 executions".
+
 ## Queries and scopes
 
 | Query | File in `sql/` and in `outputs/` | What it returns | Scope | Rows |
@@ -90,5 +98,8 @@ python3 validate.py
 
 The script uses the database `denethor`; another connection goes through the libpq variables (`PGHOST`, `PGPORT`,
 `PGUSER`, `PGDATABASE`). It only reads the database. For each query, it compares the column names, the number of
-rows and each value with the saved output; numbers are compared with a relative tolerance of 10⁻⁹. On the database
-restored from `../final_state/`, the 14 queries match.
+rows and each value with the saved output. Two numbers match when `abs(x - y) <= 1e-9 * max(1, abs(x), abs(y))`:
+the tolerance is absolute (10⁻⁹) for values below 1 and relative above; other values must be equal as text (`t` and
+`f` match `True` and `False`). A result with the same rows in another order is reported as `ok*` and counts as a
+match (exit code 0). Only the queries in `sql/` are run: an output without its SQL file is not checked. On the
+database restored from `../final_state/`, the 14 queries match.

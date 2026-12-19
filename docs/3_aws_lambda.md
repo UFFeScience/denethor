@@ -1,204 +1,53 @@
 ## Lambda Functions Preparation
 
-## Create the necessary IAM role
-Create a JSON file named lambda_trust_policy. This policy allows the Lambda service to assume the role you are about to create.
+The workflow on AWS Lambda needs an IAM role, two layers and one function per activity and memory size. The scripts
+of `scripts/aws/lambda/` create all of them; the steps are in the [README](../README.md#running-on-aws-lambda),
+sections 3 to 5. This page says what each script creates. The scripts read the variables of the `.env` file
+([README](../README.md#configuration), "Environment variables") and are run from their own folder.
 
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Principal": {
-        "Service": "lambda.amazonaws.com"
-      },
-      "Action": "sts:AssumeRole"
-    }
-  ]
-}
-```
-
-
-Create the role named Lambda_S3_access_role using the trust policy file from the previous step.
+### IAM role
 
 ```bash
-aws iam create-role --role-name Lambda_S3_access_role --assume-role-policy-document ../scripts/iam/lambda_trust_policy.json
+cd scripts/aws/lambda/iam
+./create_lambda_s3_role.sh
 ```
 
+The script creates the role named in `LAMBDA_S3_ACCESS_ROLE` with the trust policy of
+`scripts/aws/lambda/iam/lambda_trust_policy.json`, which lets the Lambda service assume the role, and attaches the
+AWS-managed policies `AmazonS3FullAccess`, `AWSLambdaBasicExecutionRole` and `AWSLambdaExecute`.
 
-Attach an AWS-managed policy to the role to grant it read and write permissions for S3. We will use AmazonS3FullAccess.
+### Layers
 
 ```bash
-aws iam attach-role-policy --role-name Lambda_S3_access_role --policy-arn arn:aws:iam::aws:policy/AmazonS3FullAccess
+cd scripts/aws/lambda
+./deploy_layer.sh      # choose 1) base_layer
+./deploy_layer.sh      # choose 2) denethor_layer
 ```
 
+Each run builds one layer in `.tmp/lambda/<layer>/python`, compresses it and publishes it for the `python3.10`
+runtime in `AWS_REGION`:
 
+| Layer | Content |
+| --- | --- |
+| `base_layer` | The packages of `requirements_aws.txt`, installed for Python 3.10, and the ClustalW Linux binary (`resources/libs/clustalw-2.1-linux`) |
+| `denethor_layer` | The `src/denethor` library |
 
-### Create a base layer for the lambda function
-
-___
-
-Before creating the lambda functions, it is necessary to create a base layer for the function. To do this, you need to install the project dependencies in a directory called `python` and copy the ClustalW executable. Finally, compress the directory into a .zip file to be used in the layer creation.
+### Functions
 
 ```bash
-rm -Rf .lambda/lambda_layers/lambda_layer
-mkdir -p .lambda/lambda_layers/lambda_layer/python
-
-python3 -m pip install --python-version 3.10 --only-binary=:all: --target .lambda/lambda_layers/lambda_layer/python -r requirements_aws.txt
-
-cp -R resources/libs/clustalw-2.1-linux .lambda/lambda_layers/lambda_layer/python
-
-cd .lambda/lambda_layers/lambda_layer
-
-zip -r lambda_layer.zip python
-
-aws lambda publish-layer-version --layer-name lambda_layer --zip-file fileb://lambda_layer.zip --compatible-runtimes python3.10 --region sa-east-1
-
-cd ../../..
+cd scripts/aws/lambda
+./deploy_lambda_function_menu.sh                                                     # interactive
+./deploy_lambda_function.sh -f tree_constructor -r sa-east-1 -t 900 -m 128 -a true   # one configuration
 ```
 
-___
+`deploy_lambda_function.sh` packages the handler of one activity (`src/lambda/<activity>*`; for
+`maf_database_aggregator`, also `src/lambda/maf_database_creator_core.py`, which its handler imports) and creates the
+function with the runtime of `PYTHON_RUNTIME` (`python3.10`), the handler `<activity>.handler`, the role of
+`LAMBDA_S3_ACCESS_ROLE` and the latest version of both layers. If the function already exists, its code and
+configuration are updated.
 
-### Create the denthor layer
-
-___
-
-Create a directory called `python` and then copy the `denethor` lib. Finally, compress the directory into a .zip file to be used in creating the layer.
-
-```bash
-rm -Rf .lambda/lambda_layers/denethor_layer/
-mkdir -p .lambda/lambda_layers/denethor_layer/python
-
-cp -R src/denethor_utils .lambda/lambda_layers/denethor_layer/python
-
-cd .lambda/lambda_layers/denethor_layer
-
-zip -r denethor_layer.zip python
-
-aws lambda publish-layer-version --layer-name denethor_layer --zip-file fileb://denethor_layer.zip --compatible-runtimes python3.10 --region sa-east-1
-
-cd ../../..
-```
-
-___
-
-### Tree Constructor Function
-
-___
-
-Lambda Function for the activity of constructing Phylogenetic Trees. Initially, it is necessary to create a .zip file containing the lambda function code and the project dependencies. Then we can create the lambda function in AWS. Replace `xxxxxxxxxxxxx` with your AWS account number:
-
-```bash
-rm -Rf .lambda/lambda_functions/tree_constructor/
-mkdir -p .lambda/lambda_functions/tree_constructor/
-
-cp -R src/lambda/tree_constructor* .lambda/lambda_functions/tree_constructor/
-
-cd .lambda/lambda_functions/tree_constructor/
-
-zip tree_constructor.zip *
-
-aws lambda create-function --function-name tree_constructor \
---zip-file fileb://tree_constructor.zip \
---handler tree_constructor.handler \
---runtime python3.10 \
---role arn:aws:iam::123456789012:role/service-role/Lambda_S3_access_role \
---timeout 15 \
---memory-size 128 \
---region sa-east-1 \
---layers "arn:aws:lambda:sa-east-1:123456789012:layer:lambda_layer:6" "arn:aws:lambda:sa-east-1:123456789012:layer:denethor_layer:2"
-
-cd ../../..
-```
-
-___
-
-### Subtree Constructor Function
-
-___
-
-This will be the Lambda Function for the subtree constructor activity. Initially, it is necessary to create a .zip file containing the lambda function code and the project dependencies. Then we can create the lambda function in AWS. Replace `xxxxxxxxxxxxx` with your AWS account number:
-
-```bash
-rm -Rf .lambda/lambda_functions/subtree_constructor/
-mkdir -p .lambda/lambda_functions/subtree_constructor/
-
-cp -R src/lambda/subtree_constructor* .lambda/lambda_functions/subtree_constructor/
-
-cd .lambda/lambda_functions/subtree_constructor/
-
-zip subtree_constructor.zip *
-
-aws lambda create-function --function-name subtree_constructor \
---zip-file fileb://subtree_constructor.zip \
---handler subtree_constructor.handler \
---runtime python3.10 \
---role arn:aws:iam::123456789012:role/service-role/Lambda_S3_access_role \
---timeout 30 \
---memory-size 256 \
---region sa-east-1 \
---layers "arn:aws:lambda:sa-east-1:123456789012:layer:lambda_layer:6" "arn:aws:lambda:sa-east-1:123456789012:layer:denethor_layer:2"
-
-cd ../../..
-```
-
-Note that the timeout for the `subtree_mining` function has been set to 30 seconds and the memory size has been set to 256 MB. These values are necessary because this activity runs for a longer period than the previous one.
-___
-
-### MAF Database Creator Function
-
-___
-
-```bash
-rm -Rf .lambda/lambda_functions/maf_database_creator/
-mkdir -p .lambda/lambda_functions/maf_database_creator/
-
-cp -R src/lambda/maf_database_creator* .lambda/lambda_functions/maf_database_creator/
-
-cd .lambda/lambda_functions/maf_database_creator/
-
-zip maf_database_creator.zip *
-
-aws lambda create-function --function-name maf_database_creator \
---zip-file fileb://maf_database_creator.zip \
---handler maf_database_creator.handler \
---runtime python3.10 \
---role arn:aws:iam::123456789012:role/service-role/Lambda_S3_access_role \
---timeout 30 \
---memory-size 256 \
---region sa-east-1 \
---layers "arn:aws:lambda:sa-east-1:123456789012:layer:lambda_layer:6" "arn:aws:lambda:sa-east-1:123456789012:layer:denethor_layer:2"
-
-cd ../../..
-```
-
-___
-
-### MAF Database Aggregator Function
-
-___
-
-```bash
-rm -Rf .lambda/lambda_functions/maf_database_aggregator/
-mkdir -p .lambda/lambda_functions/maf_database_aggregator/
-
-cp -R src/lambda/maf_database_aggregator* .lambda/lambda_functions/maf_database_aggregator/
-
-cd .lambda/lambda_functions/maf_database_aggregator/
-
-zip maf_database_aggregator.zip *
-
-aws lambda create-function --function-name maf_database_aggregator \
---zip-file fileb://maf_database_aggregator.zip \
---handler maf_database_aggregator.handler \
---runtime python3.10 \
---role arn:aws:iam::123456789012:role/service-role/Lambda_S3_access_role \
---timeout 15 \
---memory-size 128 \
---region sa-east-1 \
---layers "arn:aws:lambda:sa-east-1:123456789012:layer:lambda_layer:6" "arn:aws:lambda:sa-east-1:123456789012:layer:denethor_layer:2"
-
-cd ../../..
-```
-
-___
+The executor invokes the function `<activity>_<memory>`, for example `tree_constructor_128`
+(`src/denethor/executor/invoker_lambda.py`), so each function is deployed with the memory size appended to its name
+(`-a true`). Answering `all` in `deploy_lambda_function_menu.sh` deploys the chosen activity for every size in
+`LAMBDA_MEMORY_SIZES`, with the memory size appended. Timeouts must be between 30 and 900 seconds, the Lambda maximum;
+the published executions used 900.
