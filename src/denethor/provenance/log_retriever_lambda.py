@@ -1,4 +1,4 @@
-import os, json, time, boto3, datetime
+import os, json, time, datetime
 from typing import Dict
 from denethor.core.model.Provider import Provider
 from denethor.core.model.WorkflowExecution import WorkflowExecution
@@ -37,6 +37,16 @@ def retrieve_logs(
 
     log_group_name = f"/aws/lambda/{function_name}"
 
+    # Offline import: read the log file saved by a previous retrieval and never call CloudWatch.
+    if const.is_offline():
+        for candidate in (log_file, du.sanitize(log_file)):
+            if os.path.isfile(candidate):
+                print(f"Offline mode: reading the saved log file {candidate}")
+                return candidate
+        raise FileNotFoundError(
+            f"Offline mode: log file not found: {log_file} (function {function_name})"
+        )
+
     start_time_ms = workflow_execution.get_start_time_ms()
     end_time_ms = workflow_execution.get_end_time_ms()
 
@@ -59,6 +69,8 @@ def retrieve_logs(
 def get_all_log_events(
     log_group_name: str, start_time_ms: int, end_time_ms: int, filter_pattern: str = ""
 ):
+
+    import boto3  # imported here so that offline imports do not need boto3
 
     client = boto3.client("logs")
 

@@ -1,4 +1,4 @@
-import os, json, time, boto3, hashlib
+import os, json, time, hashlib
 from datetime import datetime, timezone
 from typing import Dict
 from denethor.core.model.Provider import Provider

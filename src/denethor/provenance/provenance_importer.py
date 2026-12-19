@@ -50,12 +50,13 @@ def import_provenance_from_aws(
     # For each step in the workflow
     for step in workflow_steps:
 
+        activity_name = step.get("activity")
+
         # Check if the step is active
         if step.get("active") is False:
             print(f"\n>>> Activity: {activity_name} is inactive. Skipping...")
             continue
 
-        activity_name = step.get("activity")
         memory = step.get("memory")
         provider_tag = step.get("provider")
         provider = provider_service.get_by_tag(provider_tag)

@@ -1,5 +1,12 @@
 LOG_RETRIEVAL_DELAY_MS = 10 * 1000
 
+
+def is_offline() -> bool:
+    """True when the import must not call AWS (set by --offline or DENETHOR_OFFLINE=1)."""
+    import os
+    return os.getenv("DENETHOR_OFFLINE", "").lower() in ("1", "true", "yes")
+
+
 AWS_LAMBDA = 'aws_lambda'
 AWS_EC2 = 'aws_ec2'
 LOCAL = 'local'

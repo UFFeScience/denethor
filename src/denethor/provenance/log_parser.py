@@ -1,7 +1,31 @@
 import re
+from collections import Counter
 from denethor import constants
 from denethor.utils import utils as du
 from denethor.core.model import *
+
+
+# A record written through the logging module reaches CloudWatch twice in AWS Lambda: once from the Denethor
+# stream handler ("[INFO] <time> <record>") and once from the handler that the Lambda runtime attaches to the
+# root logger ("[INFO]\t<time>\t<request id>\t<record>"). Records written with print arrive once, with no prefix.
+_LOGGER_PREFIX = re.compile(r"^\[[A-Z]+\] \d{4}-\d{2}-\d{2}T\S+ ")
+_RUNTIME_PREFIX = re.compile(r"^\[[A-Z]+\]\t\d{4}-\d{2}-\d{2}T\S+\t[0-9a-fA-F-]{36}\t")
+
+
+def split_emitter(message: str):
+    """
+    Tell which handler wrote a log message and return the record without the handler prefix.
+
+    Returns:
+        tuple: ("runtime", record), ("logger", record) or (None, message) when the message has no prefix.
+    """
+    match = _RUNTIME_PREFIX.match(message)
+    if match:
+        return "runtime", message[match.end():]
+    match = _LOGGER_PREFIX.match(message)
+    if match:
+        return "logger", message[match.end():]
+    return None, message
 
 
 def parse_message(message: str, stats_attributes: dict, default_separator: str):
@@ -90,8 +114,20 @@ def parse_execution_logs(
 
     stats = default_stats | custom_stats
 
+    # Records still waiting for the copy written by the other handler, by (emitter, record)
+    unpaired = Counter()
+
     # iterate over each log in the logs list
     for log in logs:
+
+        # Skip the second copy of a record that both handlers wrote, so that it is imported once
+        emitter, record = split_emitter(log["message"])
+        if emitter:
+            twin = ("logger" if emitter == "runtime" else "runtime", record)
+            if unpaired[twin] > 0:
+                unpaired[twin] -= 1
+                continue
+            unpaired[(emitter, record)] += 1
 
         parsed_message = parse_message(log["message"], stats, default_sep)
 

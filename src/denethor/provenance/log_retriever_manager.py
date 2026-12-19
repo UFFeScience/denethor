@@ -1,4 +1,4 @@
-import os, json, time, boto3, datetime
+import os, json, time, datetime
 from typing import Dict
 from denethor.core.model.Provider import Provider
 from denethor.core.model.WorkflowExecution import WorkflowExecution
