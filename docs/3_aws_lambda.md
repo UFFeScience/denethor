@@ -102,11 +102,11 @@ aws lambda create-function --function-name tree_constructor \
 --zip-file fileb://tree_constructor.zip \
 --handler tree_constructor.handler \
 --runtime python3.10 \
---role arn:aws:iam::058264090960:role/service-role/Lambda_S3_access_role \
+--role arn:aws:iam::123456789012:role/service-role/Lambda_S3_access_role \
 --timeout 15 \
 --memory-size 128 \
 --region sa-east-1 \
---layers "arn:aws:lambda:sa-east-1:058264090960:layer:lambda_layer:6" "arn:aws:lambda:sa-east-1:058264090960:layer:denethor_layer:2"
+--layers "arn:aws:lambda:sa-east-1:123456789012:layer:lambda_layer:6" "arn:aws:lambda:sa-east-1:123456789012:layer:denethor_layer:2"
 
 cd ../../..
 ```
@@ -133,11 +133,11 @@ aws lambda create-function --function-name subtree_constructor \
 --zip-file fileb://subtree_constructor.zip \
 --handler subtree_constructor.handler \
 --runtime python3.10 \
---role arn:aws:iam::058264090960:role/service-role/Lambda_S3_access_role \
+--role arn:aws:iam::123456789012:role/service-role/Lambda_S3_access_role \
 --timeout 30 \
 --memory-size 256 \
 --region sa-east-1 \
---layers "arn:aws:lambda:sa-east-1:058264090960:layer:lambda_layer:6" "arn:aws:lambda:sa-east-1:058264090960:layer:denethor_layer:2"
+--layers "arn:aws:lambda:sa-east-1:123456789012:layer:lambda_layer:6" "arn:aws:lambda:sa-east-1:123456789012:layer:denethor_layer:2"
 
 cd ../../..
 ```
@@ -163,11 +163,11 @@ aws lambda create-function --function-name maf_database_creator \
 --zip-file fileb://maf_database_creator.zip \
 --handler maf_database_creator.handler \
 --runtime python3.10 \
---role arn:aws:iam::058264090960:role/service-role/Lambda_S3_access_role \
+--role arn:aws:iam::123456789012:role/service-role/Lambda_S3_access_role \
 --timeout 30 \
 --memory-size 256 \
 --region sa-east-1 \
---layers "arn:aws:lambda:sa-east-1:058264090960:layer:lambda_layer:6" "arn:aws:lambda:sa-east-1:058264090960:layer:denethor_layer:2"
+--layers "arn:aws:lambda:sa-east-1:123456789012:layer:lambda_layer:6" "arn:aws:lambda:sa-east-1:123456789012:layer:denethor_layer:2"
 
 cd ../../..
 ```
@@ -192,11 +192,11 @@ aws lambda create-function --function-name maf_database_aggregator \
 --zip-file fileb://maf_database_aggregator.zip \
 --handler maf_database_aggregator.handler \
 --runtime python3.10 \
---role arn:aws:iam::058264090960:role/service-role/Lambda_S3_access_role \
+--role arn:aws:iam::123456789012:role/service-role/Lambda_S3_access_role \
 --timeout 15 \
 --memory-size 128 \
 --region sa-east-1 \
---layers "arn:aws:lambda:sa-east-1:058264090960:layer:lambda_layer:6" "arn:aws:lambda:sa-east-1:058264090960:layer:denethor_layer:2"
+--layers "arn:aws:lambda:sa-east-1:123456789012:layer:lambda_layer:6" "arn:aws:lambda:sa-east-1:123456789012:layer:denethor_layer:2"
 
 cd ../../..
 ```

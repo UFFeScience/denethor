@@ -1,4 +1,4 @@
-aws lambda create-function --function-name subtree_mining --zip-file subtree_mining.zip --handler subtree_mining_lambda.handler --runtime python3.11 --role arn:aws:iam::809994547734:role/Lambda_S3_access_role --timeout 900 --memory-size 256 --region sa-east-1 --layers arn:aws:lambda:sa-east-1:809994547734:layer:lambda_layer:1
+aws lambda create-function --function-name subtree_mining --zip-file subtree_mining.zip --handler subtree_mining_lambda.handler --runtime python3.11 --role arn:aws:iam::111122223333:role/Lambda_S3_access_role --timeout 900 --memory-size 256 --region sa-east-1 --layers arn:aws:lambda:sa-east-1:111122223333:layer:lambda_layer:1
 
 
 
