@@ -10,8 +10,8 @@ The mafdb files produced are named after the hash of their content (generate_ide
 determinism with respect to AWS can be checked against the names and sizes in the database.
 
 Usage:
-    python3 src/instance_modeling/local_maf_runner.py --ns 2,5,10 --pass-id smoke
-    python3 src/instance_modeling/local_maf_runner.py \
+    python3 database/adjustments/local_maf_runner.py --ns 2,5,10 --pass-id smoke
+    python3 database/adjustments/local_maf_runner.py \
         --ns 2,5,10,15,20,25,30,35,40,45,50,60,70,80,90,100,125,150,175,201 --pass-id main
 
 Outputs (by default in .tmp/local_runs/, ignored by git; use --out for another folder):
@@ -21,7 +21,7 @@ Outputs (by default in .tmp/local_runs/, ignored by git; use --out for another f
     machine.txt      identification of the machine and of the environment
 
 It is also used as a library (subtrees_of, aggregate, FULL_DATASET, SUBTREE_DIR, DATA_FORMAT) by
-database/adjustments/03_generate_file_hash_code.py, which regenerates the 240 mafdb files of the database
+03_generate_file_hash_code.py, in this folder, which regenerates the 240 mafdb files of the database
 from the input_list of each execution. When renaming or moving this file, update that import.
 """
 import argparse

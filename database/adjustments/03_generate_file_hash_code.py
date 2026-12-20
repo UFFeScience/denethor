@@ -4,7 +4,7 @@ Sources (none depends on the database):
   - database/backup_29-06-2025/file.csv and workflow_execution.csv (the dump);
   - resources/data/full_dataset (201 input files), tree_files (201), subtree_files (795) -- LF line endings;
   - the 240 mafdb do not exist in the repo: they are regenerated here by running activities 3 and 4 locally
-    (same code as src/lambda, via src/instance_modeling/local_maf_runner.py) for each distinct set of
+    (same code as src/lambda, via local_maf_runner.py in this folder) for each distinct set of
     input files in workflow_execution.input_list, plus the single-file sets (this covers the orphan mafdb,
     file_id 1447, the aggregation of ORTHOMCL1 alone). The name of the mafdb is the sha256 of the canonical
     content, so name + size equal to those in the database guarantee that the regenerated file is the
@@ -31,7 +31,7 @@ import sys
 import tempfile
 
 DENETHOR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(DENETHOR, "src", "instance_modeling"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import local_maf_runner as R  # noqa: E402
 import maf_database_creator_core as mdcc  # noqa: E402
 

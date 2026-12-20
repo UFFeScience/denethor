@@ -30,7 +30,7 @@ def run_import(dsn: str, *paths, repo_root: Path, cwd: Path) -> subprocess.Compl
         "DENETHOR_DB_PASSWORD": "unused", "DENETHOR_DB_DATABASE": f"{parts['dbname']}?host={parts['host']}",
         "PYTHONPATH": str(repo_root / "src"),
     })
-    command = [sys.executable, "-B", str(repo_root / "src" / "import_provenace_using_metadata_file.py"),
+    command = [sys.executable, "-B", str(repo_root / "src" / "import_provenance.py"),
                *map(str, paths), "--offline"]
     return subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True, timeout=300)
 

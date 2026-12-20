@@ -1,4 +1,4 @@
-"""Fixtures of the tests of the provenance import script (``src/import_provenace_using_metadata_file.py``).
+"""Fixtures of the tests of the provenance import script (``src/import_provenance.py``).
 
 The script runs as the user runs it, in a subprocess, with ``--offline`` and the ``DENETHOR_DB_*`` variables pointed
 at a scratch database. The logs in ``fixtures/`` are cut from the archived logs of ``resources/logs/``, line by line:

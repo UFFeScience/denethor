@@ -1,9 +1,9 @@
 """Static check: no Python file runs a side effect just by being imported.
 
 In the V1.0 release a test module ended with a call to one of its own functions at module level, so collecting
-the suite listed objects in S3. This test reads every ``.py`` file of ``src/``, ``tests/`` and ``scripts/`` with
-:mod:`ast`, without importing it, and fails when a statement that runs at import time (module level, a class
-body, a decorator or a default argument, outside ``if __name__ == "__main__":``) calls
+the suite listed objects in S3. This test reads every ``.py`` file of ``src/``, ``tests/``, ``scripts/`` and
+``database/`` with :mod:`ast`, without importing it, and fails when a statement that runs at import time (module
+level, a class body, a decorator or a default argument, outside ``if __name__ == "__main__":``) calls
 
 * the network (AWS, HTTP, sockets, SSH, a database connection),
 * a subprocess,
@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SCANNED_DIRS = ("src", "tests", "scripts")
+SCANNED_DIRS = ("src", "tests", "scripts", "database")
 
 # Dotted names (after resolving imports) that reach the network.
 NETWORK = re.compile(

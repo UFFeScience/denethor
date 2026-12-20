@@ -26,11 +26,11 @@ def database():
     """Two input files, run on functions with two configurations (we 1 and 2) and on a VM (we 3)."""
     return {
         "executions": rows(
-            "we_id execution_tag input_count input_list provider_tag activation_count",
-            (1, "wetag_1", 2, '["A", "B"]', "aws_lambda", 3),
-            (2, "wetag_2", 2, '["A", "B"]', "aws_lambda", 3),
-            (3, "wetag_3", 2, '["A", "B"]', "aws_ec2", 3),
-            (4, "wetag_4", 1, '["A"]', "aws_lambda", 1),
+            "we_id execution_tag input_count input_list info provider_tag activation_count",
+            (1, "wetag_1", 2, '["A", "B"]', None, "aws_lambda", 3),
+            (2, "wetag_2", 2, '["A", "B"]', None, "aws_lambda", 3),
+            (3, "wetag_3", 2, '["A", "B"]', None, "aws_ec2", 3),
+            (4, "wetag_4", 1, '["A"]', None, "aws_lambda", 1),
         ),
         "tasks": rows(
             "task_id activity_id task_type vm_cpu_time input_count input_list output_count output_list",
@@ -108,6 +108,32 @@ def test_an_execution_that_does_not_exist_is_an_error_unless_it_comes_from_a_ran
     with pytest.raises(InstanceGeneratorError, match=r"\[9\]"):
         generator.groups([1, 9])
     assert len(generator.groups([1, 9], optional=[9])) == 1
+
+
+FAILED = "FAILED: maf_database_creator: Exception: boom"
+
+
+def test_a_failed_execution_given_alone_is_an_error(generator):
+    generator.tables["executions"][1] = generator.tables["executions"][1]._replace(info=FAILED)
+    with pytest.raises(InstanceGeneratorError, match=r"2: FAILED: maf_database_creator: Exception: boom"):
+        generator.groups([1, 2, 3])
+
+
+def test_a_failed_execution_in_a_range_is_left_out(generator):
+    generator.tables["executions"][1] = generator.tables["executions"][1]._replace(info=FAILED)
+    (group,) = generator.groups([1, 2, 3], optional=[1, 2, 3])
+    assert (group.we_ids_fx, group.we_ids_vm) == ((1,), (3,))
+    assert generator.left_out == [(2, FAILED)]
+    instance = generator.generate(group)  # built from the others
+    assert instance.group.we_ids == (1, 3)
+    generator.groups([1, 3])
+    assert generator.left_out == []
+
+
+def test_a_blank_info_does_not_mark_an_execution(generator):
+    generator.tables["executions"][1] = generator.tables["executions"][1]._replace(info="  ")
+    (group,) = generator.groups([1, 2, 3])
+    assert group.we_ids_fx == (1, 2)
 
 
 def test_an_input_set_needs_function_and_vm_executions(generator):

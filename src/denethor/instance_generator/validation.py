@@ -1,36 +1,34 @@
 """Validates scheduling-instance files against the instance file format (docs/instance_file_format.md).
 
-Every rule reported as an ERROR is a property that the format and the generator
-(src/denethor/instance_generator/) guarantee, so an error means the file is damaged or was not written by the
-generator. The rules reported as a WARNING (V5.2/V5.3) compare the data section with the time x cost matrix:
-they hold for the instances generated from the database, but the format does not require them.
+Every rule reported as an ERROR is a property that the format and the generator guarantee, so an error means
+the file is damaged or was not written by the generator. The rules reported as a WARNING compare the data
+section with the time x cost matrix (V5.2/V5.3), flag a read time of a file that no task reads (V3.5, a value
+the schedule never uses), or say that the origin of the instance cannot be checked (V7.2); the format does not
+require them to hold.
 
-    python src/instance_modeling/validate_instance_file.py                      # the published instances
-    python src/instance_modeling/validate_instance_file.py path/to/instance.txt
-    python src/instance_modeling/validate_instance_file.py path/to/dir --output-json report.json
+Rules: V1 counters of the header, V2 identifiers and references, V3 static and dynamic files, V4 value
+domains, V5 times of the time x cost matrix, V6 storage price ranges, V7 file name (V7.1: counts; V7.2: the
+workflow executions the instance came from).
 
-Exit code: 0 (no errors; warnings allowed), 1 (no instance file found), 2 (errors found).
+This module is a library; src/generate_instances.py --validate is its command line.
 """
-import argparse
+import csv
 import json
 import math
 import re
-import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from denethor.instance_generator.instance_io import (  # noqa: E402
+from denethor.instance_generator.instance_io import (
     DataRow,
     InstanceParser,
     ParsedInstance,
     TaskRow,
 )
+from denethor.instance_generator.writer import _span
 
-REPOSITORY = Path(__file__).resolve().parents[2]
-DEFAULT_PATH = REPOSITORY / "resources" / "data" / "instance_files" / "phylotreeminer"
+INSTANCES_CSV = "instances.csv"
 
 
 @dataclass
@@ -175,7 +173,9 @@ class StaticDynamicConsistencyValidator:
             if read and d.read_time_avg is None:
                 issues.append(ValidationIssue("ERROR", "V3.5", f"{d.data_id} is read by a task but read_time_avg=None"))
             if not read and d.read_time_avg is not None:
-                issues.append(ValidationIssue("ERROR", "V3.5", f"{d.data_id} is read by no task but read_time_avg={d.read_time_avg} (expected None)"))
+                # A warning: no task reads the file, so the value never enters the schedule. The generator writes
+                # None; the synthetic instances of the thesis carry a read time for their final outputs.
+                issues.append(ValidationIssue("WARNING", "V3.5", f"{d.data_id} is read by no task but read_time_avg={d.read_time_avg} (expected None)"))
 
         return issues
 
@@ -368,6 +368,108 @@ class FileNameConsistencyValidator:
         return issues
 
 
+class OriginValidator:
+    """V7.2: the workflow executions the instance came from.
+
+    The ids come from the file name, written by the generator as __fx<ids>__vm<ids> (ranges joined by '+',
+    e.g. fx68-70+72), or, when the name carries none, from the row of the file in the instances.csv next to
+    it (columns function_executions and vm_execution, ids joined by '-').
+
+    ERROR    the ids are malformed (not the form the generator writes, or repeated), or there is no function
+             execution or no VM execution: the generator writes an instance only from at least one of each.
+    WARNING  the number of function executions differs from #config: the format says one execution per
+             configuration (docs/instance_file_format.md), but the generator does not enforce it.
+    WARNING  the origin cannot be checked: the name has no ids and the file is not in an instances.csv. This is
+             the case of the synthetic instances, which do not come from executions.
+    """
+
+    NAME_PATTERN = re.compile(r"__fx(?P<fx>[^_.]*)__vm(?P<vm>[^_.]*)\.txt$")
+    SPAN_PATTERN = re.compile(r"\d+(-\d+)?(\+\d+(-\d+)?)*")
+
+    def validate(self, instance: ParsedInstance) -> List[ValidationIssue]:
+        path = instance.file_path
+        if "__fx" in path.name or "__vm" in path.name:
+            match = self.NAME_PATTERN.search(path.name)
+            if not match:
+                return [ValidationIssue("ERROR", "V7.2", f"file name {path.name}: the executions are not __fx<ids>__vm<ids>.txt")]
+            issues: List[ValidationIssue] = []
+            fx = self._read(match.group("fx"), "fx", self._from_span, issues)
+            vm = self._read(match.group("vm"), "vm", self._from_span, issues)
+            return issues + self._check(instance, fx, vm)
+
+        row, reason = self._csv_row(path)
+        if row is None:
+            return [ValidationIssue("WARNING", "V7.2", f"origin not checked: {reason}")]
+        issues = []
+        fx = self._read(row.get("function_executions", ""), "function_executions", self._from_list, issues)
+        vm = self._read(row.get("vm_execution", ""), "vm_execution", self._from_list, issues)
+        return issues + self._check(instance, fx, vm)
+
+    @staticmethod
+    def _read(text: str, name: str, parse, issues: List[ValidationIssue]) -> Optional[List[int]]:
+        ids = parse(text)
+        if ids is None:
+            issues.append(ValidationIssue("ERROR", "V7.2", f"{name}={text!r} is not a list of workflow execution ids"))
+        elif len(set(ids)) != len(ids):
+            issues.append(ValidationIssue("ERROR", "V7.2", f"{name}={text!r} repeats an execution"))
+            return None
+        return ids
+
+    @classmethod
+    def _from_span(cls, text: str) -> Optional[List[int]]:
+        """'68-70+72' -> [68, 69, 70, 72], only in the form that the generator writes (sorted, shortest)."""
+        if not cls.SPAN_PATTERN.fullmatch(text):
+            return None
+        ids: List[int] = []
+        for part in text.split("+"):
+            first, _, last = part.partition("-")
+            ids.extend(range(int(first), int(last or first) + 1))
+        return ids if _span(ids) == text else None
+
+    @staticmethod
+    def _from_list(text: str) -> Optional[List[int]]:
+        """'68-69-70' -> [68, 69, 70]"""
+        parts = text.strip().split("-")
+        return [int(p) for p in parts] if all(p.strip().isdigit() for p in parts) else None
+
+    @staticmethod
+    def _check(instance: ParsedInstance, fx: Optional[List[int]], vm: Optional[List[int]]) -> List[ValidationIssue]:
+        if fx is None or vm is None:
+            return []  # already reported as malformed
+        issues: List[ValidationIssue] = []
+        if not fx:
+            issues.append(ValidationIssue("ERROR", "V7.2", "no function execution"))
+        if not vm:
+            issues.append(ValidationIssue("ERROR", "V7.2", "no VM execution"))
+        if set(fx) & set(vm):
+            issues.append(ValidationIssue("ERROR", "V7.2", f"execution on function and on VM: {sorted(set(fx) & set(vm))}"))
+        if fx and len(fx) != instance.header.num_configs:
+            issues.append(
+                ValidationIssue(
+                    "WARNING",
+                    "V7.2",
+                    f"{len(fx)} function execution(s) but #config={instance.header.num_configs} "
+                    "(the format expects one execution per configuration)",
+                )
+            )
+        return issues
+
+    @staticmethod
+    def _csv_row(path: Path) -> Tuple[Optional[Dict[str, str]], str]:
+        """The row of the file in the instances.csv of its folder, or why there is none."""
+        table = path.parent / INSTANCES_CSV
+        if not table.is_file():
+            return None, f"the name of {path.name} has no executions and there is no {INSTANCES_CSV} in its folder"
+        try:
+            with table.open("r", encoding="utf-8", newline="") as f:
+                for row in csv.DictReader(f, delimiter=";"):
+                    if row.get("instance") == path.name:
+                        return row, ""
+        except (OSError, UnicodeDecodeError, csv.Error) as exc:
+            return None, f"{INSTANCES_CSV} could not be read: {exc}"
+        return None, f"{path.name} is not in {INSTANCES_CSV}"
+
+
 class InstanceValidator:
     def __init__(self) -> None:
         self.count_validator = CountConsistencyValidator()
@@ -377,6 +479,7 @@ class InstanceValidator:
         self.matrix_time_validator = MatrixTimeCoherenceValidator()
         self.bucket_validator = BucketRangeValidator()
         self.filename_validator = FileNameConsistencyValidator()
+        self.origin_validator = OriginValidator()
 
     def validate(self, instance: ParsedInstance, sum_tolerance_percent: Optional[float] = None) -> List[ValidationIssue]:
         issues: List[ValidationIssue] = []
@@ -387,18 +490,20 @@ class InstanceValidator:
         issues.extend(self.matrix_time_validator.validate(instance, sum_tolerance_percent=sum_tolerance_percent))
         issues.extend(self.bucket_validator.validate(instance))
         issues.extend(self.filename_validator.validate(instance))
+        issues.extend(self.origin_validator.validate(instance))
         return issues
 
 
-def _collect_files(path: Path) -> List[Path]:
-    if path.is_file():
-        return [path]
+def collect_files(paths: Iterable[Path]) -> List[Path]:
+    """The instance files among the given files and folders (the .txt of a folder that start as an instance)."""
+    files: List[Path] = []
+    for path in map(Path, paths):
+        found = [path] if path.is_file() else [p for p in sorted(path.glob("*.txt")) if looks_like_instance_file(p)]
+        files.extend(p for p in found if p not in files)
+    return files
 
-    candidates = sorted(path.glob("*.txt"))
-    return [p for p in candidates if _looks_like_instance_file(p)]
 
-
-def _looks_like_instance_file(path: Path) -> bool:
+def looks_like_instance_file(path: Path) -> bool:
     try:
         with path.open("r", encoding="utf-8") as f:
             first_non_empty = next((line.strip() for line in f if line.strip()), "")
@@ -407,36 +512,56 @@ def _looks_like_instance_file(path: Path) -> bool:
         return False
 
 
-def _print_issues(file_path: Path, issues: List[ValidationIssue]) -> int:
-    errors = [i for i in issues if i.severity == "ERROR"]
-    warnings = [i for i in issues if i.severity == "WARNING"]
+def validate_file(
+    file_path: Path, validator: Optional[InstanceValidator] = None, sum_tolerance_percent: Optional[float] = None
+) -> Dict[str, Any]:
+    """Reads and validates one file; the result is the entry of the file in the JSON report."""
+    try:
+        parsed = InstanceParser.parse_file(file_path)
+        issues = (validator or InstanceValidator()).validate(parsed, sum_tolerance_percent=sum_tolerance_percent)
+        return build_file_result(file_path, issues)
+    except Exception as exc:
+        return build_file_result(file_path, [], parse_error=f"Could not read the file: {exc}")
 
-    print(f"\n[{file_path}]")
-    if not issues:
-        print("OK - no inconsistencies")
+
+def print_result(result: Dict[str, Any], file=None) -> int:
+    """Prints the issues of one file and returns its number of errors."""
+    print(f"\n[{result['file']}]", file=file)
+    if not result["issues"]:
+        print("OK - no inconsistencies", file=file)
         return 0
 
-    for i in issues:
-        print(f"{i.severity:<7} {i.code:<5} {i.message}")
+    for i in result["issues"]:
+        print(f"{i['severity']:<7} {i['code']:<5} {i['message']}", file=file)
+    if result["status"] != "parse_error":
+        print(f"Summary: {result['error_count']} error(s), {result['warning_count']} warning(s)", file=file)
+    return result["error_count"]
 
-    print(f"Summary: {len(errors)} error(s), {len(warnings)} warning(s)")
-    return len(errors)
+
+def print_issues(file_path: Path, issues: List[ValidationIssue], file=None) -> int:
+    """Prints the issues of one file and returns its number of errors."""
+    return print_result(build_file_result(file_path, issues), file)
 
 
-def _build_file_result(file_path: Path, issues: List[ValidationIssue], parse_error: Optional[str] = None) -> Dict[str, Any]:
+def print_summary(results: Sequence[Dict[str, Any]], file=None) -> int:
+    """Prints the closing line and returns the exit code: 0 no errors, 2 errors."""
+    errors = sum(int(x["error_count"]) for x in results)
+    warnings = sum(int(x["warning_count"]) for x in results)
+    if errors:
+        print(f"\nFinished with errors: {errors} error(s), {warnings} warning(s) in {len(results)} file(s).", file=file)
+        return 2
+    print(f"\nFinished without errors: {warnings} warning(s) in {len(results)} file(s).", file=file)
+    return 0
+
+
+def build_file_result(file_path: Path, issues: List[ValidationIssue], parse_error: Optional[str] = None) -> Dict[str, Any]:
     if parse_error is not None:
         return {
             "file": str(file_path),
             "status": "parse_error",
             "error_count": 1,
             "warning_count": 0,
-            "issues": [
-                {
-                    "severity": "ERROR",
-                    "code": "PARSE",
-                    "message": parse_error,
-                }
-            ],
+            "issues": [{"severity": "ERROR", "code": "PARSE", "message": parse_error}],
         }
 
     errors = [i for i in issues if i.severity == "ERROR"]
@@ -450,87 +575,36 @@ def _build_file_result(file_path: Path, issues: List[ValidationIssue], parse_err
     }
 
 
-def _write_json_output(json_target: str, payload: Dict[str, Any]) -> None:
-    content = json.dumps(payload, indent=2, ensure_ascii=True)
-    if json_target == "-":
+def build_report(
+    paths: Sequence[Any], results: Sequence[Dict[str, Any]], sum_tolerance_percent: Optional[float] = None
+) -> Dict[str, Any]:
+    """The JSON report: the targets, the entry of each file and the totals."""
+    errors = sum(int(x["error_count"]) for x in results)
+    return {
+        "paths": [str(p) for p in paths],
+        "sum_tolerance_percent": (
+            MatrixTimeCoherenceValidator.DEFAULT_SUM_TOLERANCE_PERCENT
+            if sum_tolerance_percent is None
+            else sum_tolerance_percent
+        ),
+        "files": list(results),
+        "summary": {
+            "file_count": len(results),
+            "invalid_file_count": sum(1 for x in results if x["error_count"] > 0),
+            "total_error_count": errors,
+            "total_warning_count": sum(int(x["warning_count"]) for x in results),
+        },
+        "status": "ok" if errors == 0 else "invalid",
+    }
+
+
+def write_report(target: str, report: Dict[str, Any]) -> None:
+    """Writes the JSON report to the file target, or to stdout when target is '-'."""
+    content = json.dumps(report, indent=2, ensure_ascii=True)
+    if target == "-":
         print(content)
         return
 
-    out_path = Path(json_target)
+    out_path = Path(target)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(content + "\n", encoding="utf-8")
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Validates Denethor scheduling-instance files (format: docs/instance_file_format.md).",
-        epilog="Exit code: 0 = no errors (warnings allowed), 1 = no instance file found, 2 = errors found.",
-    )
-    parser.add_argument(
-        "path",
-        nargs="?",
-        default=str(DEFAULT_PATH),
-        help="instance file (.txt) or directory with instance files (default: the published instances, resources/data/instance_files/phylotreeminer/)",
-    )
-    parser.add_argument(
-        "--sum-tolerance-percent",
-        type=float,
-        default=MatrixTimeCoherenceValidator.DEFAULT_SUM_TOLERANCE_PERCENT,
-        help="relative tolerance of the time sums of rules V5.1 to V5.3, as a fraction (0.10 = 10%%; default: %(default)s)",
-    )
-    parser.add_argument(
-        "--output-json",
-        nargs="?",
-        const="-",
-        default=None,
-        help="also writes a JSON report: to stdout when given without a value, or to the file given",
-    )
-
-    args = parser.parse_args()
-    target = Path(args.path)
-    files = _collect_files(target)
-    if not files:
-        print(f"No instance file found in: {target}")
-        return 1
-
-    validator = InstanceValidator()
-
-    total_errors = 0
-    file_results: List[Dict[str, Any]] = []
-    for file_path in files:
-        try:
-            parsed = InstanceParser.parse_file(file_path)
-            issues = validator.validate(parsed, sum_tolerance_percent=args.sum_tolerance_percent)
-            file_results.append(_build_file_result(file_path, issues))
-            total_errors += _print_issues(file_path, issues)
-        except Exception as exc:
-            total_errors += 1
-            file_results.append(_build_file_result(file_path, [], parse_error=f"Could not read the file: {exc}"))
-            print(f"\n[{file_path}]\nERROR   PARSE Could not read the file: {exc}")
-
-    if args.output_json is not None:
-        payload = {
-            "path": str(target),
-            "sum_tolerance_percent": args.sum_tolerance_percent,
-            "files": file_results,
-            "summary": {
-                "file_count": len(file_results),
-                "invalid_file_count": sum(1 for x in file_results if x["error_count"] > 0),
-                "total_error_count": sum(int(x["error_count"]) for x in file_results),
-                "total_warning_count": sum(int(x["warning_count"]) for x in file_results),
-            },
-            "status": "ok" if total_errors == 0 else "invalid",
-        }
-        _write_json_output(args.output_json, payload)
-
-    total_warnings = sum(int(x["warning_count"]) for x in file_results)
-    if total_errors > 0:
-        print(f"\nFinished with errors: {total_errors} error(s), {total_warnings} warning(s) in {len(files)} file(s).")
-        return 2
-
-    print(f"\nFinished without errors: {total_warnings} warning(s) in {len(files)} file(s).")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

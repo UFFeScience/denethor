@@ -19,3 +19,6 @@ MEMORY_2048MB = 2048
 
 FOR_EACH_INPUT = "for_each_input"
 FOR_ALL_INPUTS = "for_all_inputs"
+
+# Code that opens workflow_execution.info for an execution that failed: "FAILED: <activity>: <type>: <message>"
+FAILED_EXECUTION_CODE = "FAILED"

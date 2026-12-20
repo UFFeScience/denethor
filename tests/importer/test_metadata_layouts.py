@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-import import_provenace_using_metadata_file as script
+import import_provenance as script
 
 ENV = {"denethor": {"log.path": "resources/logs/[provider_tag]", "log.file": "log_[execution_tag]_[activity_name].log"}}
 STEPS = [{"activity": "tree_constructor", "provider": "aws_lambda", "memory": 128, "active": True}]

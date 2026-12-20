@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import List, Dict
+from typing import List, Dict, Optional
 import time
 from denethor.utils import utils as du
 from denethor import constants as const
@@ -21,6 +21,8 @@ class ImportReport:
     imported: Dict[str, int] = field(default_factory=dict)
     #: Activations found in the logs and already recorded, by activity (left as they were).
     present: Dict[str, int] = field(default_factory=dict)
+    #: For an execution recorded as failed, the text written to workflow_execution.info.
+    failure: Optional[str] = None
 
     @property
     def total_imported(self) -> int:
@@ -32,8 +34,33 @@ class ImportReport:
 
     def summary(self) -> str:
         state = "new" if self.execution_created else "already recorded"
+        failed = f"; failed ({self.failure})" if self.failure else ""
         return (f"{self.execution_tag}: execution {state}; activations imported: {self.total_imported}, "
-                f"already recorded: {self.total_present}")
+                f"already recorded: {self.total_present}{failed}")
+
+
+def failure_info(errors: Optional[List[str]]) -> Optional[str]:
+    """The ``workflow_execution.info`` of an execution recorded with ``errors``: ``FAILED: <errors>``."""
+    if not errors:
+        return None
+    return f"{const.FAILED_EXECUTION_CODE}: " + "; ".join(str(error) for error in errors)
+
+
+def steps_to_import(workflow_steps: List[Dict], errors: Optional[List[str]], failed_activity: Optional[str]):
+    """``(step, required)`` of the active steps whose logs the import reads.
+
+    For a completed execution every active step is required. For a failed one the steps after
+    ``failed_activity`` never ran and are left out, the steps before it are required, and the failed step (or every
+    step, when the activity is not known) is read if it has logs: the error may have come before any log line.
+    """
+    active = [step for step in workflow_steps if step.get("active") is not False]
+    if not errors:
+        return [(step, True) for step in active]
+    names = [step.get("activity") for step in active]
+    if failed_activity not in names:
+        return [(step, False) for step in active]
+    position = names.index(failed_activity)
+    return [(step, i < position) for i, step in enumerate(active[: position + 1])]
 
 
 def import_provenance_from_aws(
@@ -46,9 +73,15 @@ def import_provenance_from_aws(
     workflow_steps: List[Dict],
     statistics_info: dict,
     env_properties: Dict[str, str],
+    errors: Optional[List[str]] = None,
+    failed_activity: Optional[str] = None,
 ) -> ImportReport:
     """
     Import the provenance of one workflow execution from its logs.
+
+    An execution recorded with ``errors`` (in the run metadata) is imported as well: ``workflow_execution.info``
+    gets ``FAILED: <errors>``, and the logs are read up to ``failed_activity`` (see :func:`steps_to_import`). The
+    error lines of an activation in its logs go to ``service_execution.error_message``.
 
     What is already recorded is kept as it is, so importing the same execution again writes nothing:
 
@@ -66,10 +99,12 @@ def import_provenance_from_aws(
         ImportReport: whether the execution was created, and the activations imported and already recorded.
     """
 
-    report = ImportReport(execution_tag)
+    report = ImportReport(execution_tag, failure=failure_info(errors))
+    steps = steps_to_import(workflow_steps, errors, failed_activity)
 
     if const.is_offline():
-        missing = lrm.missing_saved_log_files(execution_tag, workflow_steps, env_properties)
+        required = [step for step, needed in steps if needed]
+        missing = lrm.missing_saved_log_files(execution_tag, required, env_properties)
         if missing:
             raise FileNotFoundError(
                 f"Offline mode: execution {execution_tag} not imported, log files not found:\n  "
@@ -97,6 +132,7 @@ def import_provenance_from_aws(
             start_time_ms,
             end_time_ms,
             runtime_data,
+            info=report.failure,
         )
         session.commit()
     except BaseException:
@@ -107,15 +143,21 @@ def import_provenance_from_aws(
         f"\n>>> {'Saving' if report.execution_created else 'Already recorded, kept as it is'}: Workflow Execution {workflow_execution}"
     )
 
-    # For each step in the workflow
     for step in workflow_steps:
+        if step.get("active") is False:
+            print(f"\n>>> Activity: {step.get('activity')} is inactive. Skipping...")
+
+    if errors:
+        print(f"\n>>> The execution failed: {report.failure}")
+        left_out = [step.get("activity") for step in workflow_steps if step.get("active") is not False
+                    and step not in [s for s, _ in steps]]
+        if left_out:
+            print(f">>> Not run, so not imported: {', '.join(left_out)}")
+
+    # For each step whose logs are read
+    for step, required in steps:
 
         activity_name = step.get("activity")
-
-        # Check if the step is active
-        if step.get("active") is False:
-            print(f"\n>>> Activity: {activity_name} is inactive. Skipping...")
-            continue
 
         memory = step.get("memory")
         provider_tag = step.get("provider")
@@ -126,13 +168,19 @@ def import_provenance_from_aws(
         )
 
         # Retrieve logs from AWS or EC2 VMs (offline: read the saved log file)
-        log_data = lrm.load_log_events(
-            provider,
-            workflow_execution,
-            activity_name,
-            memory,
-            env_properties,
-        )
+        try:
+            log_data = lrm.load_log_events(
+                provider,
+                workflow_execution,
+                activity_name,
+                memory,
+                env_properties,
+            )
+        except (FileNotFoundError, ValueError) as error:
+            if required:
+                raise
+            print(f">>> No logs of {activity_name}, where the execution failed: {error}")
+            continue
 
         # Extract and persist log data into the database
         imported, present = lam.extract_and_persist_log_data(

@@ -49,6 +49,7 @@ def extract_and_persist_log_data(
 
     # Filters and organizes log records by RequestId
     logs_by_request = dlu.group_logs_by_request(log_data)
+    errors_by_request = dlu.error_messages_by_request(log_data)
 
     # Iterating over the set of logs for a request_id
     # Each set represents a complete execution of the activity for a set of input files (i.e., a task)
@@ -75,6 +76,9 @@ def extract_and_persist_log_data(
         )
 
         parser.parse_execution_logs(service_execution, logs, statistics_dict)
+
+        if errors_by_request.get(request_id):
+            service_execution.error_message = "\n".join(errors_by_request[request_id])
 
         if service_execution.memory_size and memory != service_execution.memory_size:
             raise ValueError(

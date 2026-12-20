@@ -97,6 +97,7 @@ class InstanceGenerator:
         self.pricing = pricing
         self.cpu_statistics = list(cpu_statistics)
         self.device = device
+        self.left_out: list[tuple[int, str]] = []  # executions of the last groups() call left out, with their info
 
     # ---- executions
 
@@ -105,9 +106,22 @@ class InstanceGenerator:
 
         Every identifier must be an execution with activations, except the ones in optional (the gaps of
         a range, for instance), which are left out when they are not.
+
+        An execution marked in workflow_execution.info (a failed workflow, an import that did not complete) is
+        not used: given alone it is an error; in optional it is left out and listed in left_out.
         """
         we_ids = sorted(set(we_ids))
         rows = self._query("executions", we_ids=we_ids)
+
+        marked = {row.we_id: row.info.strip() for row in rows if row.info and row.info.strip()}
+        unusable = sorted(set(marked) - set(optional))
+        if unusable:
+            raise InstanceGeneratorError(
+                "Workflow executions marked as unusable in workflow_execution.info: "
+                + "; ".join(f"{we_id}: {marked[we_id]}" for we_id in unusable)
+            )
+        self.left_out = sorted(marked.items())
+        rows = [row for row in rows if row.we_id not in marked]
 
         missing = sorted(set(we_ids) - {row.we_id for row in rows} - set(optional))
         if missing:

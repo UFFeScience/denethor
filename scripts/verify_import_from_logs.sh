@@ -111,7 +111,7 @@ else
             log=$work/import_${provider}_${run%%__*}.log
             t0=$(date +%s)
             if ! env "${importer_env[@]}" PYTHONPATH=src${PYTHONPATH:+:$PYTHONPATH} \
-                    "$python" src/import_provenace_using_metadata_file.py "$folder" --offline > "$log" 2>&1; then
+                    "$python" src/import_provenance.py "$folder" --offline > "$log" 2>&1; then
                 tail -n 20 "$log" >&2
                 echo "the import of $folder failed; its output is in $log" >&2
                 exit 1

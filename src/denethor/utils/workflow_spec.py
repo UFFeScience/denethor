@@ -12,12 +12,15 @@ The file has four sections:
 A statistic maps the key of a log line (``log_key``) to the attribute that stores its value (``attribute``) and
 to the type of the value (``type``: ``string``, ``integer`` or ``float``).
 
-The executor, the importer and the run metadata files archived with the logs use four separate structures (the
-workflow steps, the statistics by log record, the workflow description and the provider configurations).
-``load_workflow_spec`` returns the specification in those structures, so the run metadata files written from it
-keep the layout of the archived ones.
+``load_workflow_spec`` returns a ``WorkflowSpec``: one object, with the four structures that the executor, the
+importer and the run metadata files archived with the logs use (the workflow description, the workflow steps,
+the statistics by log record and the provider configurations). The run metadata file keeps them as four
+separate blocks, so the files written from it keep the layout of the archived ones; a ``WorkflowSpec`` is a
+named tuple, so ``workflow_info, workflow_steps, statistics_info, provider_info = load_workflow_spec(path)``
+still works.
 """
 import json
+from typing import NamedTuple, Optional
 
 REQUEST_ID = {"searchKey": "RequestId", "fieldName": "request_id", "dataType": "string"}
 
@@ -57,8 +60,42 @@ DEFAULT_SEPARATOR = "\t"
 STATISTIC_TYPES = ("string", "integer", "float")
 
 
-def load_workflow_spec(file_path: str) -> tuple[dict, list, dict, list]:
-    """Read the specification and return (workflow_info, workflow_steps, statistics_info, provider_info)."""
+class WorkflowSpec(NamedTuple):
+    """The workflow specification, in the four structures of the executor, the importer and the run metadata."""
+
+    workflow_info: dict
+    workflow_steps: list
+    statistics_info: dict
+    provider_info: list
+
+    @property
+    def workflow_name(self) -> Optional[str]:
+        return self.workflow_info.get("workflow_name")
+
+    @property
+    def activity_names(self) -> list[str]:
+        return [step["activity"] for step in self.workflow_steps]
+
+    def memories(self, provider: str) -> list[int]:
+        """The memory sizes (MB) of the configurations of ``provider``; empty when it declares none."""
+        return [
+            conf.get("memory_mb")
+            for entry in self.provider_info or []
+            if entry.get("provider_tag") == provider
+            for conf in entry.get("configurations") or []
+        ]
+
+    def input_folder(self) -> Optional[str]:
+        """``data_params.input_files_path`` of the first step that reads the input files of the workflow."""
+        for step in self.workflow_steps:
+            path = (step.get("data_params") or {}).get("input_files_path")
+            if path:
+                return path
+        return None
+
+
+def load_workflow_spec(file_path: str) -> WorkflowSpec:
+    """Read the specification (see the module docstring)."""
     with open(file_path, "r", encoding="utf-8") as f:
         spec = json.load(f)
 
@@ -107,7 +144,7 @@ def load_workflow_spec(file_path: str) -> tuple[dict, list, dict, list]:
 
     provider_info = spec.get("providers", [])
 
-    return workflow_info, workflow_steps, statistics_info, provider_info
+    return WorkflowSpec(workflow_info, workflow_steps, statistics_info, provider_info)
 
 
 def _statistic(statistic: dict, where: str, described: bool = False) -> dict:
