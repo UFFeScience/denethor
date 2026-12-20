@@ -28,7 +28,7 @@ WHERE fm.metric_type = 'download'
        OR fm.duration_ms < s.avg_duration - 2 * s.stddev_duration)
 ORDER BY fm.file_name, fm.duration_ms;
 
--- Identificar outliers para uploads
+-- Outliers of the uploads
 -- Same logic as the previous query, applied to the 'upload' metric type.
 WITH stats AS (
     SELECT 
@@ -176,12 +176,12 @@ percentiles AS (
         MAX(file_transfer_rate) AS max_transfer_rate, -- Maximum transfer rate
         MIN(file_transfer_rate) AS min_transfer_rate, -- Minimum transfer rate
         AVG(file_transfer_rate) AS avg_transfer_rate, -- Mean transfer rate
-        PERCENTILE_CONT(0.05) WITHIN GROUP (ORDER BY file_transfer_rate) AS p5_transfer_rate, -- 5º percentil
-        PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY file_transfer_rate) AS p95_transfer_rate -- 95º percentil
+        PERCENTILE_CONT(0.05) WITHIN GROUP (ORDER BY file_transfer_rate) AS p5_transfer_rate, -- 5th percentile
+        PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY file_transfer_rate) AS p95_transfer_rate -- 95th percentile
     FROM file_with_size_ranges fsr
     GROUP BY size_range, metric_type
 )
--- Identificar outliers com base nos percentis
+-- Outliers by the percentiles
 SELECT 
     fsr.file_name,
     fsr.metric_type,
@@ -193,8 +193,8 @@ SELECT
     p.max_transfer_rate,
     p.min_transfer_rate,
     p.avg_transfer_rate,
-    p.p5_transfer_rate, -- 5º percentil
-    p.p95_transfer_rate, -- 95º percentil
+    p.p5_transfer_rate, -- 5th percentile
+    p.p95_transfer_rate, -- 95th percentile
     CASE 
 		WHEN fsr.file_transfer_rate < p.p5_transfer_rate THEN p.p5_transfer_rate - fsr.file_transfer_rate
 		WHEN fsr.file_transfer_rate > p.p95_transfer_rate THEN fsr.file_transfer_rate - p.p95_transfer_rate
@@ -202,6 +202,6 @@ SELECT
 	END AS deviation_from_percentile
 FROM file_with_size_ranges fsr
 JOIN percentiles p ON fsr.size_range = p.size_range AND fsr.metric_type = p.metric_type
-WHERE fsr.file_transfer_rate < p.p5_transfer_rate -- Abaixo do 5º percentil
-   OR fsr.file_transfer_rate > p.p95_transfer_rate -- Acima do 95º percentil
+WHERE fsr.file_transfer_rate < p.p5_transfer_rate -- below the 5th percentile
+   OR fsr.file_transfer_rate > p.p95_transfer_rate -- above the 95th percentile
 ORDER BY deviation_from_percentile DESC, fsr.size_range, fsr.file_transfer_rate;

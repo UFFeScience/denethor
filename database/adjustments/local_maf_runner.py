@@ -71,7 +71,7 @@ def aggregate(input_files, input_path, output_path):
                 final_maf_database[n2_grade] = {}
             for n3_subtree, n3_subtrees in n2_dict.items():
                 if n3_subtree in final_maf_database[n2_grade]:
-                    raise ValueError(f"Subtree {n3_subtree} duplicada em maf_database[{n2_grade}]")
+                    raise ValueError(f"Subtree {n3_subtree} duplicated in maf_database[{n2_grade}]")
                 final_maf_database[n2_grade][n3_subtree] = n3_subtrees
     produced = mdcc.write_maf_database(subtrees, final_maf_database, final_max_maf, output_path)
     maf_time_ms = (timeit.default_timer() - maf_start_time) * 1000
@@ -80,7 +80,7 @@ def aggregate(input_files, input_path, output_path):
 
 def run_ladder(ns, out_dir, pass_id):
     os.makedirs(out_dir, exist_ok=True)
-    all_inputs = dfu.list_files(FULL_DATASET, None)          # ordem natural (first-n real)
+    all_inputs = dfu.list_files(FULL_DATASET, None)          # natural order (as first:N lists them)
     all_subtree_files = sorted(os.listdir(SUBTREE_DIR))
 
     with open(os.path.join(out_dir, "machine.txt"), "a") as mf:

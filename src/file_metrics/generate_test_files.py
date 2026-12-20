@@ -7,10 +7,10 @@ Usage: python src/file_metrics/generate_test_files.py
 import os
 from pathlib import Path
 
-# O diretório onde os arquivos serão criados (a partir da raiz do repositório).
+# The folder where the files are created (from the root of the repository).
 output_dir = str(Path(__file__).resolve().parents[2] / "resources" / "data" / "test_download_files")
 
-# Os tamanhos dos arquivos a serem criados, em bytes.
+# The sizes of the files to create, in bytes.
 sizes = {
     "500KB": 500 * 1024,
     "1MB": 1 * 1024 * 1024,
@@ -19,7 +19,7 @@ sizes = {
     "50MB": 50 * 1024 * 1024,
 }
 
-# Um exemplo de texto "lorem ipsum".
+# A "lorem ipsum" sample text.
 lorem_ipsum_text = """
 Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
 Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
@@ -29,30 +29,30 @@ Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deseru
 
 
 def main():
-    # Cria o diretório de saída se ele não existir.
+    # Create the output folder if it does not exist.
     os.makedirs(output_dir, exist_ok=True)
 
-    # Limpa arquivos antigos
+    # Remove the old files
     for filename in os.listdir(output_dir):
         file_path = os.path.join(output_dir, filename)
         if os.path.isfile(file_path):
             os.unlink(file_path)
 
-    # Gera os arquivos.
+    # Write the files.
     for size_name, size_in_bytes in sizes.items():
         file_path = os.path.join(output_dir, f"{size_name}.txt")
-        print(f"Gerando {file_path} com tamanho {size_name}...")
+        print(f"Writing {file_path} ({size_name})...")
         with open(file_path, "w") as f:
             bytes_written = 0
             while bytes_written < size_in_bytes:
                 f.write(lorem_ipsum_text)
                 bytes_written = f.tell()
-        # Trunca o arquivo para o tamanho exato
+        # Truncate the file to the exact size
         with open(file_path, 'rb+') as f:
             f.seek(size_in_bytes)
             f.truncate()
 
-    print("Arquivos gerados com sucesso.")
+    print("Files written.")
 
 
 if __name__ == "__main__":

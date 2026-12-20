@@ -161,3 +161,38 @@ def test_an_activation_that_fails_while_written_leaves_no_row_and_is_imported_ne
     assert reference.returncode == 0, reference.stderr
     # The failed activation used ids that the rollback did not give back, so the rows are compared by natural key.
     assert content(provdb) == content(other_db)
+
+
+def test_an_activation_without_its_report_record_is_named_in_the_error(provdb, importer, logs):
+    """The error names the activation by request id and activity, not with the braces of an unformatted string."""
+    log_file = logs / "lambda" / f"log_{LAMBDA_TAGS[0]}_tree_constructor_512.log"
+    events = json.loads(log_file.read_text("utf-8"))
+    (report, *_) = [e for e in events if e["message"].startswith("REPORT RequestId:")]
+    request_id = report["message"].split()[2]
+    log_file.write_text(json.dumps([e for e in events if e is not report], indent=4), "utf-8")
+
+    result = importer(provdb, _write_metadata(logs / "lambda", LAMBDA_TAGS[:1]))
+    assert result.returncode == 1
+    output = result.stdout + result.stderr
+    assert f"ServiceExecution is missing duration for: request_id {request_id} of activity tree_constructor" in output
+    assert "{service_execution}" not in output
+
+
+def test_an_activation_recorded_in_part_is_reported_and_left_as_it_is(provdb, importer, logs):
+    """An activation recorded without some of its transfers (an import of V1.0 that stopped) is not completed: the
+    import warns, by execution, writes nothing and ends with code 0."""
+    first = importer(provdb, logs / "ec2")
+    assert first.returncode == 0, first.stdout[-3000:] + first.stderr
+    again = importer(provdb, logs / "ec2")
+    assert again.returncode == 0 and "warning:" not in again.stderr
+
+    (se_id,) = query(provdb, """SELECT min(se_id) FROM execution_file WHERE transfer_type = 'produced'""")[0]
+    execute(provdb, f"DELETE FROM execution_file WHERE se_id = {se_id} AND transfer_type = 'produced'")
+    before = fingerprint(provdb)
+
+    result = importer(provdb, logs / "ec2")
+    assert result.returncode == 0, result.stdout[-3000:] + result.stderr
+    assert fingerprint(provdb) == before
+    assert f"warning: {EC2_TAG}: activations already recorded whose consumed_files_count" in result.stderr
+    assert "differs from their rows of execution_file: 1 (" in result.stderr
+    assert f"CALL delete_execution_data('{EC2_TAG}')" in result.stderr

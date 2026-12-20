@@ -29,8 +29,8 @@ CREATE OR REPLACE VIEW vw_file_metrics_transfer_rate AS (
         MIN(file_transfer_rate) AS min_transfer_rate, -- Minimum transfer rate
         AVG(file_transfer_rate) AS avg_transfer_rate, -- Mean transfer rate
         PERCENTILE_CONT(0.5) WITHIN GROUP(ORDER BY file_transfer_rate) p50_transfer_rate, -- Median transfer rate
-        PERCENTILE_CONT(0.05) WITHIN GROUP (ORDER BY file_transfer_rate) AS p5_transfer_rate, -- 5º percentil
-        PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY file_transfer_rate) AS p95_transfer_rate, -- 95º percentil
+        PERCENTILE_CONT(0.05) WITHIN GROUP (ORDER BY file_transfer_rate) AS p5_transfer_rate, -- 5th percentile
+        PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY file_transfer_rate) AS p95_transfer_rate, -- 95th percentile
 		STDDEV(file_transfer_rate) AS stddev_transfer_rate -- Standard deviation of the transfer rate
     FROM file_size_range fsr
     GROUP BY size_range, metric_type
@@ -105,8 +105,8 @@ CREATE OR REPLACE VIEW vw_file_metrics_transfer_duration AS (
         MIN(file_transfer_duration) AS min_transfer_duration, -- Minimum transfer duration
         AVG(file_transfer_duration) AS avg_transfer_duration, -- Mean transfer duration
         PERCENTILE_CONT(0.5) WITHIN GROUP(ORDER BY file_transfer_duration) p50_transfer_duration, -- Median transfer duration
-        PERCENTILE_CONT(0.05) WITHIN GROUP (ORDER BY file_transfer_duration) AS p5_transfer_duration, -- 5º percentil
-        PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY file_transfer_duration) AS p95_transfer_duration, -- 95º percentil
+        PERCENTILE_CONT(0.05) WITHIN GROUP (ORDER BY file_transfer_duration) AS p5_transfer_duration, -- 5th percentile
+        PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY file_transfer_duration) AS p95_transfer_duration, -- 95th percentile
 		STDDEV(file_transfer_duration) AS stddev_transfer_duration -- Standard deviation of the transfer duration
     FROM file_size_range fsr
     GROUP BY size_range, metric_type

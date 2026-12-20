@@ -39,7 +39,7 @@ def list_all_files(dir_path: str) -> list:
 # List first n files in a directory
 def list_first_n_files(dir_path: str, n: int) -> list:
     if n < 0:
-        raise ValueError("n must be a positive integer.")
+        raise ValueError("n must be a non-negative integer.")
     all_files = list_files(dir_path, None)
     if n > len(all_files):
         raise ValueError(f"n={n} is greater than the number of files in the directory: {len(all_files)}")
@@ -48,7 +48,7 @@ def list_first_n_files(dir_path: str, n: int) -> list:
 # List n random files in a directory
 def list_random_n_files(dir_path: str, n: int) -> list:
     if n < 0:
-        raise ValueError("n must be a positive integer.")
+        raise ValueError("n must be a non-negative integer.")
     all_files = list_files(dir_path, None)
     if n > len(all_files):
         raise ValueError(f"n={n} is greater than the number of files in the directory: {len(all_files)}")
@@ -56,7 +56,7 @@ def list_random_n_files(dir_path: str, n: int) -> list:
 
 def list_files(dir_path: str, filter: list[str]) -> list:
 
-    # chek if dir_path is relative
+    # check if dir_path is relative
     if not os.path.isabs(dir_path):
         dir_path = os.path.abspath(dir_path)
 

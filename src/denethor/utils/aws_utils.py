@@ -172,7 +172,7 @@ def upload_single_file_to_s3(file_name: str,
 
 
 ##
-# Auxiliar and Validation Functions
+# Helper and validation functions
 ##
 def calculate_total_files_and_size(files: list, path: str) -> tuple[int, int]:
     """
@@ -188,7 +188,7 @@ def calculate_total_files_and_size(files: list, path: str) -> tuple[int, int]:
     if not os.path.isdir(path):
         raise ValueError(f"Path {path} is not a directory!")
     if not files:
-        raise ValueError(f"Files list is empty!")
+        raise ValueError("Files list is empty!")
     
     file_names = []
     total_file_count = 0

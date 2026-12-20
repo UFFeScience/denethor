@@ -31,7 +31,7 @@ class Connection:
     def detailed_test(self):
         try:
             with self.engine.connect() as connection:
-                # Obtenha a data e hora atual do banco de dados
+                # Current date and time of the database server
                 result = connection.execute(text("SELECT NOW()"))
                 current_datetime = result.fetchone()[0]
 

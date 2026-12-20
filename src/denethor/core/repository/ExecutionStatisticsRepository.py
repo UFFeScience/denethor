@@ -13,7 +13,7 @@ class ExecutionStatisticsRepository(BaseRepository):
     
     def get_or_create(self, obj: ExecutionStatistics):
         if type(obj) != ExecutionStatistics:
-            raise ValueError("The argument must be a ExecutionStatistics object")
+            raise ValueError("The argument must be an ExecutionStatistics object")
         if obj.statistics:
             obj.statistics_id = obj.statistics.statistics_id
         if obj.service_execution:  

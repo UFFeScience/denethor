@@ -215,7 +215,7 @@ def process_custom_stats(service_execution: ServiceExecution, parsed_message: di
                 execution_stat.value_string = value
             else:
                 raise ValueError(
-                    f"Could not parse message. LogType unknown: {field_name}. Value: {value}"
+                    f"Could not parse statistic {field_name}: unsupported value type {type(value).__name__} (value: {value!r})"
                 )
             service_execution.execution_statistics.append(execution_stat)
 
@@ -226,6 +226,15 @@ def find_log_type(message: str, stats_attributes: dict) -> str:
         if stat in tokens:
             return stat
     return None
+
+
+LAMBDA_REQUIRED_FIELDS = ("start_time", "end_time", "duration", "billed_duration", "memory_size", "max_memory_used")
+
+
+def describe_activation(service_execution: ServiceExecution) -> str:
+    """``request_id <id> of activity <name>``: the activation in a message (its __str__ is a full dump)."""
+    activity = getattr(service_execution.activity, "activity_name", None) or service_execution.activity_id
+    return f"request_id {service_execution.request_id} of activity {activity}"
 
 
 def validate_service_execution(service_execution: ServiceExecution):
@@ -239,32 +248,11 @@ def validate_service_execution(service_execution: ServiceExecution):
         ValueError: If any required field is missing.
     """
     if not service_execution.request_id:
-        raise ValueError(
-            "ServiceExecution is missing request_id for: {service_execution}"
-        )
+        raise ValueError(f"ServiceExecution is missing request_id for: {describe_activation(service_execution)}")
 
     if service_execution.provider_conf.provider.provider_tag == constants.AWS_LAMBDA:
-        if not service_execution.start_time:
-            raise ValueError(
-                "ServiceExecution is missing start_time for: {service_execution}"
-            )
-        if not service_execution.end_time:
-            raise ValueError(
-                "ServiceExecution is missing end_time for: {service_execution}"
-            )
-        if not service_execution.duration:
-            raise ValueError(
-                "ServiceExecution is missing duration for: {service_execution}"
-            )
-        if not service_execution.billed_duration:
-            raise ValueError(
-                "ServiceExecution is missing billed_duration for: {service_execution}"
-            )
-        if not service_execution.memory_size:
-            raise ValueError(
-                "ServiceExecution is missing memory_size for: {service_execution}"
-            )
-        if not service_execution.max_memory_used:
-            raise ValueError(
-                "ServiceExecution is missing max_memory_used for : {service_execution}"
-            )
+        for field_name in LAMBDA_REQUIRED_FIELDS:
+            if not getattr(service_execution, field_name):
+                raise ValueError(
+                    f"ServiceExecution is missing {field_name} for: {describe_activation(service_execution)}"
+                )

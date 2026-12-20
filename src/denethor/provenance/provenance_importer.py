@@ -23,6 +23,9 @@ class ImportReport:
     present: Dict[str, int] = field(default_factory=dict)
     #: For an execution recorded as failed, the text written to workflow_execution.info.
     failure: Optional[str] = None
+    #: Activations recorded before this import whose consumed_files_count + produced_files_count differs from their
+    #: rows of execution_file (recorded in part by an earlier release, or with duplicated rows); not completed.
+    incomplete: int = 0
 
     @property
     def total_imported(self) -> int:
@@ -89,7 +92,9 @@ def import_provenance_from_aws(
       activity by workflow and name, a statistic by name; only the missing ones are created;
     * the workflow execution is looked up by ``execution_tag``; a recorded one is not changed;
     * an activation is looked up by its request id within the execution; a recorded one is skipped, with its
-      transfers and statistics, and the activations of the logs that are missing are imported.
+      transfers and statistics, and the activations of the logs that are missing are imported. A recorded
+      activation is not completed either: one written in part by an import of an earlier release stays so, and
+      is counted in ``ImportReport.incomplete`` (its file counts differ from its rows of execution_file).
 
     The registrations of the first point are committed together, then the workflow execution, then each new
     activation in a transaction of its own. In offline mode the log file of every active step is checked before
@@ -142,6 +147,9 @@ def import_provenance_from_aws(
     print(
         f"\n>>> {'Saving' if report.execution_created else 'Already recorded, kept as it is'}: Workflow Execution {workflow_execution}"
     )
+    recorded_before = (
+        set() if report.execution_created else service_execution_repo.request_ids_of_execution(workflow_execution.we_id)
+    )
 
     for step in workflow_steps:
         if step.get("active") is False:
@@ -193,6 +201,8 @@ def import_provenance_from_aws(
         )
         report.imported[activity_name] = report.imported.get(activity_name, 0) + imported
         report.present[activity_name] = report.present.get(activity_name, 0) + present
+
+    report.incomplete = service_execution_repo.transfer_count_mismatches(workflow_execution.we_id, recorded_before)
 
     print(f"Finished importing provenance | {report.summary()}")
 

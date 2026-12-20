@@ -9,31 +9,31 @@ import boto3
 
 
 def download_files_from_path(bucket_name, bucket_path, destination_folder):
-    # Cria um cliente S3
+    # S3 client
     s3 = boto3.client('s3')
 
-    # Lista os objetos no bucket com o prefixo especificado
+    # Objects of the bucket under the prefix
     response = s3.list_objects_v2(Bucket=bucket_name, Prefix=bucket_path)
 
-    # Verifica se há arquivos no caminho especificado
+    # Stop when there is no object under the prefix
     if 'Contents' not in response:
-        print(f"O caminho '{bucket_path}' no bucket '{bucket_name}' está vazio ou não existe.")
+        print(f"The prefix '{bucket_path}' of the bucket '{bucket_name}' is empty or does not exist.")
         return
 
-    # Baixa cada arquivo
+    # Download each object
     for obj in response['Contents']:
         file_name = obj['Key']
-        # Remove o prefixo do caminho para salvar localmente
+        # The local path is the key without the prefix
         relative_path = os.path.relpath(file_name, bucket_path)
         destination_path = os.path.join(destination_folder, relative_path)
 
-        # Cria diretórios, se necessário
+        # Create the folders when needed
         os.makedirs(os.path.dirname(destination_path), exist_ok=True)
 
-        print(f"Baixando {file_name} para {destination_path}...")
+        print(f"Downloading {file_name} to {destination_path}...")
         s3.download_file(bucket_name, file_name, destination_path)
 
-    print("Download concluído.")
+    print("Download finished.")
 
 
 def main(argv=None):

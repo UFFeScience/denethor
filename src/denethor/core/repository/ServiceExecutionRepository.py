@@ -1,5 +1,7 @@
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from denethor.core.repository.BaseRepository import BaseRepository
+from denethor.core.model.ExecutionFile import ExecutionFile
 from denethor.core.model.ServiceExecution import ServiceExecution
 
 class ServiceExecutionRepository(BaseRepository):
@@ -15,6 +17,27 @@ class ServiceExecutionRepository(BaseRepository):
         """Request ids of the activations already recorded for a workflow execution."""
         rows = self.session.query(self.model.request_id).filter_by(we_id=we_id).all()
         return {row.request_id for row in rows}
+
+    def transfer_count_mismatches(self, we_id: int, request_ids) -> int:
+        """Activations of the workflow execution, among ``request_ids``, whose consumed_files_count +
+        produced_files_count differs from their rows of execution_file: an activation recorded in part (by an
+        import of an earlier release that stopped), or with duplicated rows. Activations without the counts are
+        not counted."""
+        if not request_ids:
+            return 0
+        transfers = (
+            select(func.count()).select_from(ExecutionFile).where(ExecutionFile.se_id == self.model.se_id)
+        ).scalar_subquery()
+        return (
+            self.session.query(func.count())
+            .select_from(self.model)
+            .filter(
+                self.model.we_id == we_id,
+                self.model.request_id.in_(list(request_ids)),
+                self.model.consumed_files_count + self.model.produced_files_count != transfers,
+            )
+            .scalar()
+        )
     
     def get_or_create(self, obj: ServiceExecution):
         if type(obj) != ServiceExecution:

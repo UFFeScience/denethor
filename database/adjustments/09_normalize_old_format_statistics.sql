@@ -47,7 +47,7 @@ BEGIN
     SELECT COUNT(*) INTO v_fora_p FROM execution_statistics es JOIN service_execution se ON se.se_id = es.se_id
     WHERE es.statistics_id IN (4, 5) AND se.we_id NOT BETWEEN 8 AND 45;
     IF v_fora <> 0 OR v_dupl <> 0 OR v_cheio <> 0 OR v_fora_p <> 0 THEN
-        RAISE EXCEPTION 'premissa falhou: tree_duration fora de 8-45=% duplicata=% partial com valor=% partial fora de 8-45=%',
+        RAISE EXCEPTION 'assumption failed: tree_duration outside 8-45=% duplicate=% partial with a value=% partial outside 8-45=%',
             v_fora, v_dupl, v_cheio, v_fora_p;
     END IF;
 END $$;

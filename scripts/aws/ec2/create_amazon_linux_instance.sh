@@ -63,7 +63,7 @@ if [ $? -ne 0 ]; then
   exit 1
 fi
 instance_id="$instance_run"
-echo "Lunched instance with ID: $instance_id"
+echo "Launched instance with ID: $instance_id"
 
 
 # Wait for the instance to be in running state

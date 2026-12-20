@@ -16,6 +16,8 @@
 --       holds the estimated input transfer (database/maintenance/update_ef_transfer_duration.sql): duration,
 --       billed_duration, consumed_files_transfer_duration and the consumed transfers differ from the logs, which
 --       recorded the measured value; the dump keeps the measured values in service_execution.original_values.
+--       In the logs, the duration of each of those consumed transfers is exactly 0, so a transfer counts as
+--       difference (2) only when its imported duration is 0.
 --
 -- The result is the table verify.checks; scripts/verify_import_from_logs.sh fails when a check has a found value
 -- other than the expected one.
@@ -213,10 +215,12 @@ GROUP BY 1, 2, 3, 4, 5;
 CREATE TABLE verify.ef_cmp AS
 SELECT coalesce(i.request_id, d.request_id) AS request_id, coalesce(i.transfer_type, d.transfer_type) AS transfer_type,
        i.request_id IS NULL AS only_dump, d.request_id IS NULL AS only_import,
-       verify.differ(i.td, d.td) AS diff_duration, verify.differ(i.file_size, d.file_size) AS diff_size
+       verify.differ(i.td, d.td) AS diff_duration, verify.differ(i.file_size, d.file_size) AS diff_size,
+       i.td AS import_duration
 FROM verify.import_ef i FULL JOIN verify.dump_ef d USING (request_id, file_name, file_bucket, file_path, transfer_type);
 ALTER TABLE verify.ef_cmp ADD COLUMN documented boolean;
 UPDATE verify.ef_cmp c SET documented = c.transfer_type = 'consumed' AND c.diff_duration AND NOT c.diff_size
+       AND c.import_duration = 0
        AND EXISTS (SELECT 1 FROM verify.se_cmp s WHERE s.request_id = c.request_id AND s.documented);
 
 INSERT INTO verify.checks VALUES
@@ -232,7 +236,7 @@ INSERT INTO verify.checks VALUES
  (37, 'execution_file', 'transfers different from the dump, other than difference (2)', 0,
       (SELECT count(*) FROM verify.ef_cmp WHERE NOT only_import AND NOT only_dump
                                              AND (diff_duration OR diff_size) AND NOT documented)),
- (38, 'execution_file', 'difference (2): consumed transfers of those activations, estimated in the dump', 645820,
+ (38, 'execution_file', 'difference (2): consumed transfers of those activations, 0 in the logs and estimated in the dump', 645820,
       (SELECT count(*) FROM verify.ef_cmp WHERE documented));
 
 -- ---- statistics ------------------------------------------------------------------------------------------------

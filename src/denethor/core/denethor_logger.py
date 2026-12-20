@@ -15,10 +15,10 @@ def get_logger(
     if not logger.handlers:
         logger.setLevel(logging.DEBUG)
 
-        # Define o formato do log
+        # Log format
         # formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 
-        # Configuração do formatter personalizado para ISO 8601
+        # Custom formatter, with the time in ISO 8601
         formatter = logging.Formatter(
             "[%(levelname)s] %(asctime)s.%(msecs)03dZ %(message)s",
             datefmt="%Y-%m-%dT%H:%M:%S",
@@ -26,7 +26,7 @@ def get_logger(
 
         log_output_type = env_properties.get(provider).get("log.output_type")
 
-        # Permite que o log seja registrado em um arquivo e/ou na saída padrão
+        # The log goes to a file and/or to standard output
 
         if "file" in log_output_type:
             log_path = env_properties.get("denethor").get("log.path")
@@ -43,7 +43,7 @@ def get_logger(
             logger.addHandler(file_handler)
 
         if "stdout" in log_output_type:
-            # Se o ambiente for AWS, registra os logs na saída padrão
+            # On AWS, the logs go to standard output
             stream_handler = logging.StreamHandler(sys.stdout)
             stream_handler.setFormatter(formatter)
             logger.addHandler(stream_handler)
@@ -53,24 +53,24 @@ def get_logger(
 
 def get_simple_logger(file_name: str, file_path: str) -> tuple[logging.Logger, str]:
     """
-    Cria um logger simples que registra mensagens em um arquivo e na saída padrão.
+    Create a simple logger that writes messages to a file (writing to standard output is commented out).
     """
     logger = logging.getLogger(file_name)
     logger.setLevel(logging.DEBUG)
 
-    # Define o formato do log
+    # Log format
     formatter = logging.Formatter(
         "[%(levelname)s] %(asctime)s.%(msecs)03dZ %(message)s",
         datefmt="%Y-%m-%dT%H:%M:%S",
     )
 
-    # Configuração do arquivo de log
+    # Log file
     log_file_path = os.path.join(file_path, file_name)
     file_handler = logging.FileHandler(log_file_path)
     file_handler.setFormatter(formatter)
     logger.addHandler(file_handler)
 
-    # Configuração da saída padrão
+    # Standard output
     # stream_handler = logging.StreamHandler(sys.stdout)
     # stream_handler.setFormatter(formatter)
     # logger.addHandler(stream_handler)

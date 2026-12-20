@@ -63,7 +63,7 @@ BEGIN
       AND we.info <> m.codigo || ' (' || m.ativ || ')' || COALESCE(': ' || m.detalhe, '');
     SELECT COUNT(*) INTO v_estat FROM execution_statistics es JOIN service_execution se ON se.se_id = es.se_id WHERE se.we_id = 57;
     IF v_ativ <> 0 OR v_etapas <> 0 OR v_ocupado <> 0 OR v_estat <> 0 THEN
-        RAISE EXCEPTION 'premissa falhou: contagem divergente=% etapas divergentes=% info ocupado=% estat_57=%',
+        RAISE EXCEPTION 'assumption failed: count mismatch=% step mismatch=% info already set=% stat_57=%',
             v_ativ, v_etapas, v_ocupado, v_estat;
     END IF;
 END $$;

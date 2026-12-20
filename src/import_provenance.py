@@ -81,6 +81,14 @@ def main(argv=None):
           f"already recorded); activations: {sum(r.total_imported for r in reports)} imported, "
           f"{sum(r.total_present for r in reports)} already recorded")
 
+    for report in reports:
+        if report.incomplete:
+            print(f"warning: {report.execution_tag}: activations already recorded whose consumed_files_count + "
+                  f"produced_files_count differs from their rows of execution_file: {report.incomplete} (recorded "
+                  "in part by an earlier release, or with duplicated rows); the import does not complete them. "
+                  f"To import the execution again: CALL delete_execution_data('{report.execution_tag}'); then "
+                  "run this command again.", file=sys.stderr)
+
     print("\n>>> Main program finished at: ", du.now_str())
     print(f">>> Total execution time: {int(import_duration // 60)} minutes and {int(import_duration % 60)} seconds")
 

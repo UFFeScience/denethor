@@ -10,7 +10,7 @@ def invoke(
     payload: dict[str, str],
 ) -> Any:
     """
-    Invokes a local Python function with the given module indentifer, path, method name, and payload.
+    Invokes a local Python function with the given module identifier, path, method name, and payload.
 
     Args:
         module_identifier (str): The name of the module containing the target method.
