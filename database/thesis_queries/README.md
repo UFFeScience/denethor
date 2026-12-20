@@ -10,6 +10,10 @@ the output of each one and the measured query timings.
 | `timings/` | The query timings, in milliseconds. |
 | `validate.py` | Reruns the 14 commands and compares each result with the saved output. |
 
+The SQL code is the one published in the thesis, with the comments translated; that is why two names of common
+table expressions are in Portuguese: `geracao_arquivo` ("file generation") in Q6 and `cpu_por_funcao_memoria`
+("CPU by function and memory") in Q10.
+
 ## The database
 
 The queries read the database in the final state: the dump of 2025-06-29 with the adjustments of `../adjustments/`

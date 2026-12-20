@@ -73,7 +73,7 @@ psql -d denethor -v ON_ERROR_STOP=1 -f 12_translate_text_values.sql
 
 In execution groups 1 to 4 (directories `run_1…` to `run_4…` of `resources/logs/`), the 795 subtrees were embedded in
 the deployment package of the function `maf_database_creator` (copy of the package in
-`src/lambda/backup_codigo_ajustado_cache_local/`, folder `subtree_files/`). The deployed handler had its own copy of
+`src/lambda/local_cache_code_backup/`, folder `subtree_files/`). The deployed handler had its own copy of
 `handle_consumed_files` with the branch "already exists in local path", which copies the file from the package to
 `/tmp` and records `TransferDuration: 0`. Consequences in the database:
 

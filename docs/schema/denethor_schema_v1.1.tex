@@ -1,0 +1,638 @@
+% Esquema relacional do banco de proveniencia do Denethor, estado final da release V1.1.
+% GERADO por generate_schema_tikz.py a partir de database/schema.sql: nao editar a mao.
+% Compila com pdflatex (standalone + TikZ; nada depende de arquivos da tese).
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta}
+
+\tikzset{
+  fk/.style={line width=0.5pt, black},
+  vdeco/.style={line width=0.5pt, gray!70!black},
+  tbord/.style={line width=0.7pt, rounded corners=2pt},
+  vlink/.style={line width=0.5pt, gray!70!black, dash pattern=on 2.2pt off 1.6pt},
+  outside/.style={line width=0.6pt, gray!70!black, dash pattern=on 4pt off 2.5pt, rounded corners=3pt},
+  vbox/.style={line width=0.7pt, rounded corners=2pt, fill=blue!6},
+  legend/.style={line width=0.4pt, gray!60!black, rounded corners=2pt},
+  hdrtbl/.style={white}, hdrview/.style={blue!9},
+  thead/.style={font=\fontsize{7.4}{8.4}\selectfont\bfseries, inner sep=0pt},
+  vhead/.style={font=\fontsize{7.4}{8.4}\selectfont\bfseries, inner sep=0pt},
+  cname/.style={font=\fontsize{6.4}{7.2}\selectfont, anchor=west, inner sep=0pt},
+  ctype/.style={font=\fontsize{6.4}{7.2}\selectfont, anchor=east, inner sep=0pt, text=gray!55!black},
+  ckey/.style={font=\fontsize{5.2}{6}\selectfont\bfseries, anchor=west, inner sep=0pt, text=black!70},
+  vname/.style={font=\fontsize{6.4}{7.2}\selectfont, anchor=west, inner sep=0pt},
+  glabel/.style={font=\fontsize{8.2}{9}\selectfont\bfseries, gray!50!black},
+  gnote/.style={font=\fontsize{6.2}{7}\selectfont\itshape, gray!50!black},
+  title/.style={font=\fontsize{9.5}{11}\selectfont\bfseries},
+}
+
+\begin{document}
+\begin{tikzpicture}
+% --- provider (table, 3 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (1.980,-15.114) rectangle (5.853,-17.061);
+  \fill[hdrtbl] (1.980,-15.114) rectangle (5.853,-15.774);
+  \fill[gray!14] (1.980,-15.774) rectangle (5.853,-16.203);
+  \fill[gray!14] (1.980,-16.632) rectangle (5.853,-17.061);
+\end{scope}
+\draw[tbord] (1.980,-15.114) rectangle (5.853,-17.061);
+\draw[line width=0.5pt] (1.980,-15.774) -- (5.853,-15.774);
+\node[thead] at (3.917,-15.444) {provider};
+\node[cname] at (2.492,-15.989) {provider\_id};
+\node[ctype] at (5.721,-15.989) {int};
+\node[ckey] at (2.112,-15.989) {PK};
+\node[cname] at (2.492,-16.418) {provider\_name};
+\node[ctype] at (5.721,-16.418) {varchar};
+\node[cname] at (2.492,-16.847) {provider\_tag};
+\node[ctype] at (5.721,-16.847) {varchar};
+% --- workflow (table, 3 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (7.668,-5.561) rectangle (11.605,-7.508);
+  \fill[hdrtbl] (7.668,-5.561) rectangle (11.605,-6.221);
+  \fill[gray!14] (7.668,-6.221) rectangle (11.605,-6.650);
+  \fill[gray!14] (7.668,-7.079) rectangle (11.605,-7.508);
+\end{scope}
+\draw[tbord] (7.668,-5.561) rectangle (11.605,-7.508);
+\draw[line width=0.5pt] (7.668,-6.221) -- (11.605,-6.221);
+\node[thead] at (9.637,-5.891) {workflow};
+\node[cname] at (8.180,-6.435) {workflow\_id};
+\node[ctype] at (11.473,-6.435) {int};
+\node[ckey] at (7.800,-6.435) {PK};
+\node[cname] at (8.180,-6.864) {workflow\_name};
+\node[ctype] at (11.473,-6.864) {varchar};
+\node[cname] at (8.180,-7.293) {workflow\_description};
+\node[ctype] at (11.473,-7.293) {varchar};
+% --- workflow_activity (table, 4 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (8.081,-2.442) rectangle (12.017,-4.818);
+  \fill[hdrtbl] (8.081,-2.442) rectangle (12.017,-3.102);
+  \fill[gray!14] (8.081,-3.102) rectangle (12.017,-3.531);
+  \fill[gray!14] (8.081,-3.960) rectangle (12.017,-4.389);
+\end{scope}
+\draw[tbord] (8.081,-2.442) rectangle (12.017,-4.818);
+\draw[line width=0.5pt] (8.081,-3.102) -- (12.017,-3.102);
+\node[thead] at (10.049,-2.772) {workflow\_activity};
+\node[cname] at (8.592,-3.317) {activity\_id};
+\node[ctype] at (11.885,-3.317) {int};
+\node[ckey] at (8.213,-3.317) {PK};
+\node[cname] at (8.592,-3.746) {workflow\_id};
+\node[ctype] at (11.885,-3.746) {int};
+\node[ckey] at (8.213,-3.746) {FK};
+\node[cname] at (8.592,-4.175) {activity\_name};
+\node[ctype] at (11.885,-4.175) {varchar};
+\node[cname] at (8.592,-4.604) {activity\_description};
+\node[ctype] at (11.885,-4.604) {varchar};
+% --- workflow_execution (table, 10 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (7.668,-8.250) rectangle (11.605,-13.200);
+  \fill[hdrtbl] (7.668,-8.250) rectangle (11.605,-8.910);
+  \fill[gray!14] (7.668,-8.910) rectangle (11.605,-9.339);
+  \fill[gray!14] (7.668,-9.768) rectangle (11.605,-10.197);
+  \fill[gray!14] (7.668,-10.626) rectangle (11.605,-11.055);
+  \fill[gray!14] (7.668,-11.484) rectangle (11.605,-11.913);
+  \fill[gray!14] (7.668,-12.342) rectangle (11.605,-12.771);
+\end{scope}
+\draw[tbord] (7.668,-8.250) rectangle (11.605,-13.200);
+\draw[line width=0.5pt] (7.668,-8.910) -- (11.605,-8.910);
+\node[thead] at (9.637,-8.580) {workflow\_execution};
+\node[cname] at (8.180,-9.125) {we\_id};
+\node[ctype] at (11.473,-9.125) {int};
+\node[ckey] at (7.800,-9.125) {PK};
+\node[cname] at (8.180,-9.553) {workflow\_id};
+\node[ctype] at (11.473,-9.553) {int};
+\node[ckey] at (7.800,-9.553) {FK};
+\node[cname] at (8.180,-9.982) {execution\_tag};
+\node[ctype] at (11.473,-9.982) {varchar};
+\node[cname] at (8.180,-10.412) {start\_time};
+\node[ctype] at (11.473,-10.412) {timestamptz};
+\node[cname] at (8.180,-10.841) {end\_time};
+\node[ctype] at (11.473,-10.841) {timestamptz};
+\node[cname] at (8.180,-11.270) {duration};
+\node[ctype] at (11.473,-11.270) {float8};
+\node[cname] at (8.180,-11.699) {input\_count};
+\node[ctype] at (11.473,-11.699) {int};
+\node[cname] at (8.180,-12.128) {input\_list};
+\node[ctype] at (11.473,-12.128) {text};
+\node[cname] at (8.180,-12.556) {runtime\_data};
+\node[ctype] at (11.473,-12.556) {text};
+\node[cname] at (8.180,-12.986) {info};
+\node[ctype] at (11.473,-12.986) {text};
+% --- provider_configuration (table, 6 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (8.081,-13.943) rectangle (12.017,-17.177);
+  \fill[hdrtbl] (8.081,-13.943) rectangle (12.017,-14.603);
+  \fill[gray!14] (8.081,-14.603) rectangle (12.017,-15.032);
+  \fill[gray!14] (8.081,-15.461) rectangle (12.017,-15.889);
+  \fill[gray!14] (8.081,-16.319) rectangle (12.017,-16.748);
+\end{scope}
+\draw[tbord] (8.081,-13.943) rectangle (12.017,-17.177);
+\draw[line width=0.5pt] (8.081,-14.603) -- (12.017,-14.603);
+\node[thead] at (10.049,-14.273) {provider\_configuration};
+\node[cname] at (8.592,-14.817) {conf\_id};
+\node[ctype] at (11.885,-14.817) {int};
+\node[ckey] at (8.213,-14.817) {PK};
+\node[cname] at (8.592,-15.246) {provider\_id};
+\node[ctype] at (11.885,-15.246) {int};
+\node[ckey] at (8.213,-15.246) {FK};
+\node[cname] at (8.592,-15.675) {timeout};
+\node[ctype] at (11.885,-15.675) {int};
+\node[cname] at (8.592,-16.104) {vcpu};
+\node[ctype] at (11.885,-16.104) {numeric(5,3)};
+\node[cname] at (8.592,-16.533) {memory\_mb};
+\node[ctype] at (11.885,-16.533) {int};
+\node[cname] at (8.592,-16.962) {storage\_mb};
+\node[ctype] at (11.885,-16.962) {int};
+% --- service_execution (table, 20 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (13.337,-5.280) rectangle (18.830,-14.520);
+  \fill[hdrtbl] (13.337,-5.280) rectangle (18.830,-5.940);
+  \fill[gray!14] (13.337,-5.940) rectangle (18.830,-6.369);
+  \fill[gray!14] (13.337,-6.798) rectangle (18.830,-7.227);
+  \fill[gray!14] (13.337,-7.656) rectangle (18.830,-8.085);
+  \fill[gray!14] (13.337,-8.514) rectangle (18.830,-8.943);
+  \fill[gray!14] (13.337,-9.372) rectangle (18.830,-9.801);
+  \fill[gray!14] (13.337,-10.230) rectangle (18.830,-10.659);
+  \fill[gray!14] (13.337,-11.088) rectangle (18.830,-11.517);
+  \fill[gray!14] (13.337,-11.946) rectangle (18.830,-12.375);
+  \fill[gray!14] (13.337,-12.804) rectangle (18.830,-13.233);
+  \fill[gray!14] (13.337,-13.662) rectangle (18.830,-14.091);
+\end{scope}
+\draw[tbord] (13.337,-5.280) rectangle (18.830,-14.520);
+\draw[line width=0.5pt] (13.337,-5.940) -- (18.830,-5.940);
+\node[thead] at (16.084,-5.610) {service\_execution};
+\node[cname] at (13.849,-6.155) {se\_id};
+\node[ctype] at (18.698,-6.155) {int};
+\node[ckey] at (13.469,-6.155) {PK};
+\node[cname] at (13.849,-6.583) {we\_id};
+\node[ctype] at (18.698,-6.583) {int};
+\node[ckey] at (13.469,-6.583) {FK};
+\node[cname] at (13.849,-7.013) {activity\_id};
+\node[ctype] at (18.698,-7.013) {int};
+\node[ckey] at (13.469,-7.013) {FK};
+\node[cname] at (13.849,-7.442) {provider\_conf\_id};
+\node[ctype] at (18.698,-7.442) {int};
+\node[ckey] at (13.469,-7.442) {FK};
+\node[cname] at (13.849,-7.871) {request\_id};
+\node[ctype] at (18.698,-7.871) {varchar};
+\node[cname] at (13.849,-8.300) {log\_stream\_name};
+\node[ctype] at (18.698,-8.300) {varchar};
+\node[cname] at (13.849,-8.729) {start\_time};
+\node[ctype] at (18.698,-8.729) {timestamptz};
+\node[cname] at (13.849,-9.158) {end\_time};
+\node[ctype] at (18.698,-9.158) {timestamptz};
+\node[cname] at (13.849,-9.587) {duration};
+\node[ctype] at (18.698,-9.587) {float8};
+\node[cname] at (13.849,-10.016) {billed\_duration};
+\node[ctype] at (18.698,-10.016) {float8};
+\node[cname] at (13.849,-10.444) {init\_duration};
+\node[ctype] at (18.698,-10.444) {float8};
+\node[cname] at (13.849,-10.873) {memory\_size};
+\node[ctype] at (18.698,-10.873) {int};
+\node[cname] at (13.849,-11.303) {max\_memory\_used};
+\node[ctype] at (18.698,-11.303) {int};
+\node[cname] at (13.849,-11.732) {consumed\_files\_count};
+\node[ctype] at (18.698,-11.732) {int};
+\node[cname] at (13.849,-12.161) {consumed\_files\_size};
+\node[ctype] at (18.698,-12.161) {int};
+\node[cname] at (13.849,-12.590) {consumed\_files\_transfer\_duration};
+\node[ctype] at (18.698,-12.590) {float8};
+\node[cname] at (13.849,-13.019) {produced\_files\_count};
+\node[ctype] at (18.698,-13.019) {int};
+\node[cname] at (13.849,-13.447) {produced\_files\_size};
+\node[ctype] at (18.698,-13.447) {int};
+\node[cname] at (13.849,-13.877) {produced\_files\_transfer\_duration};
+\node[ctype] at (18.698,-13.877) {float8};
+\node[cname] at (13.849,-14.306) {error\_message};
+\node[ctype] at (18.698,-14.306) {varchar};
+% --- execution_file (table, 5 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (21.222,-11.335) rectangle (25.018,-14.141);
+  \fill[hdrtbl] (21.222,-11.335) rectangle (25.018,-11.995);
+  \fill[gray!14] (21.222,-11.995) rectangle (25.018,-12.425);
+  \fill[gray!14] (21.222,-12.854) rectangle (25.018,-13.283);
+  \fill[gray!14] (21.222,-13.712) rectangle (25.018,-14.141);
+\end{scope}
+\draw[tbord] (21.222,-11.335) rectangle (25.018,-14.141);
+\draw[line width=0.5pt] (21.222,-11.995) -- (25.018,-11.995);
+\node[thead] at (23.120,-11.665) {execution\_file};
+\node[cname] at (21.734,-12.210) {ef\_id};
+\node[ctype] at (24.886,-12.210) {int};
+\node[ckey] at (21.354,-12.210) {PK};
+\node[cname] at (21.734,-12.639) {se\_id};
+\node[ctype] at (24.886,-12.639) {int};
+\node[ckey] at (21.354,-12.639) {FK};
+\node[cname] at (21.734,-13.068) {file\_id};
+\node[ctype] at (24.886,-13.068) {int};
+\node[ckey] at (21.354,-13.068) {FK};
+\node[cname] at (21.734,-13.497) {transfer\_duration};
+\node[ctype] at (24.886,-13.497) {float8};
+\node[cname] at (21.734,-13.926) {transfer\_type};
+\node[ctype] at (24.886,-13.926) {varchar};
+% --- execution_statistics (table, 6 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (21.222,-6.600) rectangle (25.018,-9.834);
+  \fill[hdrtbl] (21.222,-6.600) rectangle (25.018,-7.260);
+  \fill[gray!14] (21.222,-7.260) rectangle (25.018,-7.689);
+  \fill[gray!14] (21.222,-8.118) rectangle (25.018,-8.547);
+  \fill[gray!14] (21.222,-8.976) rectangle (25.018,-9.405);
+\end{scope}
+\draw[tbord] (21.222,-6.600) rectangle (25.018,-9.834);
+\draw[line width=0.5pt] (21.222,-7.260) -- (25.018,-7.260);
+\node[thead] at (23.120,-6.930) {execution\_statistics};
+\node[cname] at (21.734,-7.474) {es\_id};
+\node[ctype] at (24.886,-7.474) {int};
+\node[ckey] at (21.354,-7.474) {PK};
+\node[cname] at (21.734,-7.904) {se\_id};
+\node[ctype] at (24.886,-7.904) {int};
+\node[ckey] at (21.354,-7.904) {FK};
+\node[cname] at (21.734,-8.332) {statistics\_id};
+\node[ctype] at (24.886,-8.332) {int};
+\node[ckey] at (21.354,-8.332) {FK};
+\node[cname] at (21.734,-8.761) {value\_float};
+\node[ctype] at (24.886,-8.761) {float8};
+\node[cname] at (21.734,-9.191) {value\_integer};
+\node[ctype] at (24.886,-9.191) {int};
+\node[cname] at (21.734,-9.620) {value\_string};
+\node[ctype] at (24.886,-9.620) {varchar};
+% --- file (table, 6 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (26.751,-11.335) rectangle (30.461,-14.570);
+  \fill[hdrtbl] (26.751,-11.335) rectangle (30.461,-11.995);
+  \fill[gray!14] (26.751,-11.995) rectangle (30.461,-12.425);
+  \fill[gray!14] (26.751,-12.854) rectangle (30.461,-13.283);
+  \fill[gray!14] (26.751,-13.712) rectangle (30.461,-14.141);
+\end{scope}
+\draw[tbord] (26.751,-11.335) rectangle (30.461,-14.570);
+\draw[line width=0.5pt] (26.751,-11.995) -- (30.461,-11.995);
+\node[thead] at (28.606,-11.665) {file};
+\node[cname] at (27.262,-12.210) {file\_id};
+\node[ctype] at (30.329,-12.210) {int};
+\node[ckey] at (26.883,-12.210) {PK};
+\node[cname] at (27.262,-12.639) {file\_name};
+\node[ctype] at (30.329,-12.639) {varchar};
+\node[cname] at (27.262,-13.068) {file\_bucket};
+\node[ctype] at (30.329,-13.068) {varchar};
+\node[cname] at (27.262,-13.497) {file\_path};
+\node[ctype] at (30.329,-13.497) {varchar};
+\node[cname] at (27.262,-13.926) {file\_size};
+\node[ctype] at (30.329,-13.926) {float8};
+\node[cname] at (27.262,-14.355) {file\_hash\_code};
+\node[ctype] at (30.329,-14.355) {varchar};
+% --- statistics (table, 3 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (26.751,-8.085) rectangle (30.461,-10.032);
+  \fill[hdrtbl] (26.751,-8.085) rectangle (30.461,-8.745);
+  \fill[gray!14] (26.751,-8.745) rectangle (30.461,-9.174);
+  \fill[gray!14] (26.751,-9.603) rectangle (30.461,-10.032);
+\end{scope}
+\draw[tbord] (26.751,-8.085) rectangle (30.461,-10.032);
+\draw[line width=0.5pt] (26.751,-8.745) -- (30.461,-8.745);
+\node[thead] at (28.606,-8.415) {statistics};
+\node[cname] at (27.262,-8.960) {statistics\_id};
+\node[ctype] at (30.329,-8.960) {int};
+\node[ckey] at (26.883,-8.960) {PK};
+\node[cname] at (27.262,-9.389) {statistics\_name};
+\node[ctype] at (30.329,-9.389) {varchar};
+\node[cname] at (27.262,-9.818) {statistics\_description};
+\node[ctype] at (30.329,-9.818) {varchar};
+% --- vw_function_catalog (view, 17 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (1.980,-5.940) rectangle (5.853,-13.893);
+  \fill[hdrview] (1.980,-5.940) rectangle (5.853,-6.600);
+  \fill[gray!14] (1.980,-6.600) rectangle (5.853,-7.029);
+  \fill[gray!14] (1.980,-7.458) rectangle (5.853,-7.887);
+  \fill[gray!14] (1.980,-8.316) rectangle (5.853,-8.745);
+  \fill[gray!14] (1.980,-9.174) rectangle (5.853,-9.603);
+  \fill[gray!14] (1.980,-10.032) rectangle (5.853,-10.461);
+  \fill[gray!14] (1.980,-10.890) rectangle (5.853,-11.319);
+  \fill[gray!14] (1.980,-11.748) rectangle (5.853,-12.177);
+  \fill[gray!14] (1.980,-12.606) rectangle (5.853,-13.035);
+  \fill[gray!14] (1.980,-13.464) rectangle (5.853,-13.893);
+\end{scope}
+\draw[tbord] (1.980,-5.940) rectangle (5.853,-13.893);
+\draw[line width=0.5pt] (1.980,-6.600) -- (5.853,-6.600);
+\node[vhead] at (3.917,-6.270) {vw\_function\_catalog};
+\node[cname] at (2.211,-6.815) {activity\_id};
+\node[ctype] at (5.721,-6.815) {int};
+\node[cname] at (2.211,-7.244) {activity\_name};
+\node[ctype] at (5.721,-7.244) {varchar};
+\node[cname] at (2.211,-7.673) {provider\_id};
+\node[ctype] at (5.721,-7.673) {int};
+\node[cname] at (2.211,-8.101) {provider\_tag};
+\node[ctype] at (5.721,-8.101) {varchar};
+\node[cname] at (2.211,-8.530) {provider\_name};
+\node[ctype] at (5.721,-8.530) {varchar};
+\node[cname] at (2.211,-8.960) {conf\_id};
+\node[ctype] at (5.721,-8.960) {int};
+\node[cname] at (2.211,-9.389) {memory\_mb};
+\node[ctype] at (5.721,-9.389) {int};
+\node[cname] at (2.211,-9.818) {timeout\_s};
+\node[ctype] at (5.721,-9.818) {int};
+\node[cname] at (2.211,-10.247) {vcpu};
+\node[ctype] at (5.721,-10.247) {numeric(5,3)};
+\node[cname] at (2.211,-10.676) {storage\_mb};
+\node[ctype] at (5.721,-10.676) {int};
+\node[cname] at (2.211,-11.104) {function\_name};
+\node[ctype] at (5.721,-11.104) {varchar};
+\node[cname] at (2.211,-11.534) {handler};
+\node[ctype] at (5.721,-11.534) {text};
+\node[cname] at (2.211,-11.963) {log\_group};
+\node[ctype] at (5.721,-11.963) {text};
+\node[cname] at (2.211,-12.392) {invocation};
+\node[ctype] at (5.721,-12.392) {text};
+\node[cname] at (2.211,-12.821) {activations};
+\node[ctype] at (5.721,-12.821) {bigint};
+\node[cname] at (2.211,-13.250) {first\_activation};
+\node[ctype] at (5.721,-13.250) {timestamptz};
+\node[cname] at (2.211,-13.679) {last\_activation};
+\node[ctype] at (5.721,-13.679) {timestamptz};
+% --- vw_task (view, 8 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (26.751,-2.442) rectangle (30.461,-6.534);
+  \fill[hdrview] (26.751,-2.442) rectangle (30.461,-3.102);
+  \fill[gray!14] (26.751,-3.102) rectangle (30.461,-3.531);
+  \fill[gray!14] (26.751,-3.960) rectangle (30.461,-4.389);
+  \fill[gray!14] (26.751,-4.818) rectangle (30.461,-5.247);
+  \fill[gray!14] (26.751,-5.676) rectangle (30.461,-6.105);
+\end{scope}
+\draw[tbord] (26.751,-2.442) rectangle (30.461,-6.534);
+\draw[line width=0.5pt] (26.751,-3.102) -- (30.461,-3.102);
+\node[vhead] at (28.606,-2.772) {vw\_task};
+\node[cname] at (26.982,-3.317) {task\_id};
+\node[ctype] at (30.329,-3.317) {int};
+\node[cname] at (26.982,-3.746) {activity\_id};
+\node[ctype] at (30.329,-3.746) {int};
+\node[cname] at (26.982,-4.175) {execution\_count};
+\node[ctype] at (30.329,-4.175) {bigint};
+\node[cname] at (26.982,-4.604) {task\_type};
+\node[ctype] at (30.329,-4.604) {int};
+\node[cname] at (26.982,-5.033) {input\_count};
+\node[ctype] at (30.329,-5.033) {bigint};
+\node[cname] at (26.982,-5.462) {output\_count};
+\node[ctype] at (30.329,-5.462) {bigint};
+\node[cname] at (26.982,-5.891) {input\_list};
+\node[ctype] at (30.329,-5.891) {text};
+\node[cname] at (26.982,-6.320) {output\_list};
+\node[ctype] at (30.329,-6.320) {text};
+% --- vw_service_execution_task (view, 2 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (20.397,-3.960) rectangle (24.193,-5.478);
+  \fill[hdrview] (20.397,-3.960) rectangle (24.193,-4.620);
+  \fill[gray!14] (20.397,-4.620) rectangle (24.193,-5.049);
+\end{scope}
+\draw[tbord] (20.397,-3.960) rectangle (24.193,-5.478);
+\draw[line width=0.5pt] (20.397,-4.620) -- (24.193,-4.620);
+\node[vhead] at (22.295,-4.290) {vw\_service\_execution\_task};
+\node[cname] at (20.628,-4.835) {se\_id};
+\node[ctype] at (24.061,-4.835) {int};
+\node[cname] at (20.628,-5.264) {task\_id};
+\node[ctype] at (24.061,-5.264) {int};
+% --- vw_file_type (view, 3 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (20.397,-15.114) rectangle (24.193,-17.061);
+  \fill[hdrview] (20.397,-15.114) rectangle (24.193,-15.774);
+  \fill[gray!14] (20.397,-15.774) rectangle (24.193,-16.203);
+  \fill[gray!14] (20.397,-16.632) rectangle (24.193,-17.061);
+\end{scope}
+\draw[tbord] (20.397,-15.114) rectangle (24.193,-17.061);
+\draw[line width=0.5pt] (20.397,-15.774) -- (24.193,-15.774);
+\node[vhead] at (22.295,-15.444) {vw\_file\_type};
+\node[cname] at (20.628,-15.989) {se\_id};
+\node[ctype] at (24.061,-15.989) {int};
+\node[cname] at (20.628,-16.418) {file\_id};
+\node[ctype] at (24.061,-16.418) {int};
+\node[cname] at (20.628,-16.847) {file\_type};
+\node[ctype] at (24.061,-16.847) {text};
+% --- vm_configurations (outside, 7 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (1.980,-18.398) rectangle (5.853,-22.061);
+  \fill[hdrtbl] (1.980,-18.398) rectangle (5.853,-19.058);
+  \fill[gray!14] (1.980,-19.058) rectangle (5.853,-19.486);
+  \fill[gray!14] (1.980,-19.916) rectangle (5.853,-20.345);
+  \fill[gray!14] (1.980,-20.774) rectangle (5.853,-21.203);
+  \fill[gray!14] (1.980,-21.632) rectangle (5.853,-22.061);
+\end{scope}
+\draw[tbord] (1.980,-18.398) rectangle (5.853,-22.061);
+\draw[line width=0.5pt] (1.980,-19.058) -- (5.853,-19.058);
+\node[thead] at (3.917,-18.727) {vm\_configurations};
+\node[cname] at (2.492,-19.272) {vm\_id};
+\node[ctype] at (5.721,-19.272) {int};
+\node[ckey] at (2.112,-19.272) {PK};
+\node[cname] at (2.492,-19.701) {vm\_type};
+\node[ctype] at (5.721,-19.701) {varchar(50)};
+\node[cname] at (2.492,-20.130) {vcpu};
+\node[ctype] at (5.721,-20.130) {int};
+\node[cname] at (2.492,-20.559) {cpu\_slowdown};
+\node[ctype] at (5.721,-20.559) {numeric(7,5)};
+\node[cname] at (2.492,-20.988) {cost};
+\node[ctype] at (5.721,-20.988) {numeric(18,10)};
+\node[cname] at (2.492,-21.417) {storage};
+\node[ctype] at (5.721,-21.417) {int};
+\node[cname] at (2.492,-21.846) {bandwidth};
+\node[ctype] at (5.721,-21.846) {int};
+% --- bucket_ranges (outside, 4 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (7.668,-18.398) rectangle (11.605,-20.774);
+  \fill[hdrtbl] (7.668,-18.398) rectangle (11.605,-19.058);
+  \fill[gray!14] (7.668,-19.058) rectangle (11.605,-19.486);
+  \fill[gray!14] (7.668,-19.916) rectangle (11.605,-20.345);
+\end{scope}
+\draw[tbord] (7.668,-18.398) rectangle (11.605,-20.774);
+\draw[line width=0.5pt] (7.668,-19.058) -- (11.605,-19.058);
+\node[thead] at (9.637,-18.727) {bucket\_ranges};
+\node[cname] at (8.180,-19.272) {bucket\_range\_id};
+\node[ctype] at (11.473,-19.272) {int};
+\node[ckey] at (7.800,-19.272) {PK};
+\node[cname] at (8.180,-19.701) {size1\_gb};
+\node[ctype] at (11.473,-19.701) {bigint};
+\node[cname] at (8.180,-20.130) {size2\_gb};
+\node[ctype] at (11.473,-20.130) {bigint};
+\node[cname] at (8.180,-20.559) {cost\_per\_gb};
+\node[ctype] at (11.473,-20.559) {numeric(10,4)};
+% --- file_metrics (outside, 8 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (13.337,-18.398) rectangle (18.830,-22.489);
+  \fill[hdrtbl] (13.337,-18.398) rectangle (18.830,-19.058);
+  \fill[gray!14] (13.337,-19.058) rectangle (18.830,-19.486);
+  \fill[gray!14] (13.337,-19.916) rectangle (18.830,-20.345);
+  \fill[gray!14] (13.337,-20.774) rectangle (18.830,-21.203);
+  \fill[gray!14] (13.337,-21.632) rectangle (18.830,-22.061);
+\end{scope}
+\draw[tbord] (13.337,-18.398) rectangle (18.830,-22.489);
+\draw[line width=0.5pt] (13.337,-19.058) -- (18.830,-19.058);
+\node[thead] at (16.084,-18.727) {file\_metrics};
+\node[cname] at (13.849,-19.272) {id};
+\node[ctype] at (18.698,-19.272) {int};
+\node[ckey] at (13.469,-19.272) {PK};
+\node[cname] at (13.849,-19.701) {tag};
+\node[ctype] at (18.698,-19.701) {varchar(255)};
+\node[cname] at (13.849,-20.130) {file\_name};
+\node[ctype] at (18.698,-20.130) {varchar(255)};
+\node[cname] at (13.849,-20.559) {file\_size};
+\node[ctype] at (18.698,-20.559) {float8};
+\node[cname] at (13.849,-20.988) {duration\_ms};
+\node[ctype] at (18.698,-20.988) {float8};
+\node[cname] at (13.849,-21.417) {metric\_type};
+\node[ctype] at (18.698,-21.417) {varchar(10)};
+\node[cname] at (13.849,-21.846) {created\_at};
+\node[ctype] at (18.698,-21.846) {timestamp};
+\node[cname] at (13.849,-22.275) {normalized\_duration\_ms};
+\node[ctype] at (18.698,-22.275) {float8};
+% --- file_original_values (outside, 4 columns)
+\begin{scope}
+  \clip[rounded corners=2pt] (26.751,-18.398) rectangle (30.461,-20.774);
+  \fill[hdrtbl] (26.751,-18.398) rectangle (30.461,-19.058);
+  \fill[gray!14] (26.751,-19.058) rectangle (30.461,-19.486);
+  \fill[gray!14] (26.751,-19.916) rectangle (30.461,-20.345);
+\end{scope}
+\draw[tbord] (26.751,-18.398) rectangle (30.461,-20.774);
+\draw[line width=0.5pt] (26.751,-19.058) -- (30.461,-19.058);
+\node[thead] at (28.606,-18.727) {file\_original\_values};
+\node[cname] at (27.477,-19.272) {file\_id};
+\node[ctype] at (30.329,-19.272) {int};
+\node[ckey] at (26.883,-19.272) {PK FK};
+\node[cname] at (27.477,-19.701) {file\_size};
+\node[ctype] at (30.329,-19.701) {float8};
+\node[cname] at (27.477,-20.130) {reason};
+\node[ctype] at (30.329,-20.130) {text};
+\node[cname] at (27.477,-20.559) {adjusted\_at};
+\node[ctype] at (30.329,-20.559) {timestamp};
+% link service_execution.se_id -> execution_file.se_id
+\draw[fk] (18.830,-6.155) -- (19.490,-6.155) -- (19.490,-12.639) -- (21.222,-12.639);
+\draw[fk] (18.950,-6.229) -- (18.950,-6.080);
+\draw[fk] (21.052,-12.639) -- (21.222,-12.553);
+\draw[fk] (21.052,-12.639) -- (21.222,-12.725);
+% link file.file_id -> execution_file.file_id
+\draw[fk] (26.751,-12.210) -- (25.843,-12.210) -- (25.843,-13.068) -- (25.018,-13.068);
+\draw[fk] (26.630,-12.136) -- (26.630,-12.284);
+\draw[fk] (25.188,-13.068) -- (25.018,-13.154);
+\draw[fk] (25.188,-13.068) -- (25.018,-12.982);
+% link service_execution.se_id -> execution_statistics.se_id
+\draw[fk] (18.830,-6.155) -- (19.737,-6.155) -- (19.737,-7.904) -- (21.222,-7.904);
+\draw[fk] (18.950,-6.229) -- (18.950,-6.080);
+\draw[fk] (21.052,-7.904) -- (21.222,-7.818);
+\draw[fk] (21.052,-7.904) -- (21.222,-7.989);
+% link statistics.statistics_id -> execution_statistics.statistics_id
+\draw[fk] (26.751,-8.960) -- (25.843,-8.960) -- (25.843,-8.332) -- (25.018,-8.332);
+\draw[fk] (26.630,-8.885) -- (26.630,-9.034);
+\draw[fk] (25.188,-8.332) -- (25.018,-8.418);
+\draw[fk] (25.188,-8.332) -- (25.018,-8.247);
+% link workflow_activity.activity_id -> service_execution.activity_id
+\draw[fk] (12.017,-3.317) -- (12.430,-3.317) -- (12.430,-7.013) -- (13.337,-7.013);
+\draw[fk] (12.138,-3.391) -- (12.138,-3.242);
+\draw[fk] (13.167,-7.013) -- (13.337,-6.927);
+\draw[fk] (13.167,-7.013) -- (13.337,-7.098);
+% link workflow_execution.we_id -> service_execution.we_id
+\draw[fk] (11.605,-9.125) -- (12.644,-9.125) -- (12.644,-6.583) -- (13.337,-6.583);
+\draw[fk] (11.725,-9.199) -- (11.725,-9.050);
+\draw[fk] (13.167,-6.583) -- (13.337,-6.498);
+\draw[fk] (13.167,-6.583) -- (13.337,-6.669);
+% link provider_configuration.conf_id -> service_execution.provider_conf_id
+\draw[fk] (12.017,-14.817) -- (12.875,-14.817) -- (12.875,-7.442) -- (13.337,-7.442);
+\draw[fk] (12.138,-14.891) -- (12.138,-14.743);
+\draw[fk] (13.167,-7.442) -- (13.337,-7.356);
+\draw[fk] (13.167,-7.442) -- (13.337,-7.527);
+% link workflow.workflow_id -> workflow_activity.workflow_id
+\draw[fk] (7.668,-6.435) -- (7.173,-6.435) -- (7.173,-3.746) -- (8.081,-3.746);
+\draw[fk] (7.548,-6.361) -- (7.548,-6.509);
+\draw[fk] (7.911,-3.746) -- (8.081,-3.660);
+\draw[fk] (7.911,-3.746) -- (8.081,-3.831);
+% link workflow.workflow_id -> workflow_execution.workflow_id
+\draw[fk] (7.668,-6.435) -- (7.173,-6.435) -- (7.173,-9.553) -- (7.668,-9.553);
+\draw[fk] (7.548,-6.361) -- (7.548,-6.509);
+\draw[fk] (7.499,-9.553) -- (7.668,-9.468);
+\draw[fk] (7.499,-9.553) -- (7.668,-9.639);
+% link provider.provider_id -> provider_configuration.provider_id
+\draw[fk] (5.853,-15.989) -- (7.008,-15.989) -- (7.008,-15.246) -- (8.081,-15.246);
+\draw[fk] (5.974,-16.063) -- (5.974,-15.914);
+\draw[fk] (7.911,-15.246) -- (8.081,-15.160);
+\draw[fk] (7.911,-15.246) -- (8.081,-15.332);
+% link file.file_id -> file_original_values.file_id
+\draw[fk] (27.411,-14.570) -- (27.411,-18.398);
+\draw[fk] (27.485,-14.690) -- (27.337,-14.690);
+\draw[fk] (27.337,-18.277) -- (27.485,-18.277);
+% link workflow_activity.activity_id -> vw_task.activity_id (view derivation)
+\draw[vlink] (12.017,-3.317) -- (25.266,-3.317) -- (25.266,-3.746) -- (26.751,-3.746);
+\draw[vdeco] (12.138,-3.391) -- (12.138,-3.242);
+\draw[vdeco] (26.581,-3.746) -- (26.751,-3.660);
+\draw[vdeco] (26.581,-3.746) -- (26.751,-3.831);
+% link vw_task.task_id -> vw_service_execution_task.task_id (view derivation)
+\draw[vlink] (26.751,-3.317) -- (25.761,-3.317) -- (25.761,-5.264) -- (24.193,-5.264);
+\draw[vdeco] (26.630,-3.242) -- (26.630,-3.391);
+\draw[vdeco] (24.363,-5.264) -- (24.193,-5.349);
+\draw[vdeco] (24.363,-5.264) -- (24.193,-5.178);
+% link service_execution.se_id -> vw_service_execution_task.se_id (view derivation)
+\draw[vlink] (18.830,-6.155) -- (19.985,-6.155) -- (19.985,-4.835) -- (20.397,-4.835);
+\draw[vdeco] (18.950,-6.229) -- (18.950,-6.080);
+\draw[vdeco] (20.227,-4.835) -- (20.397,-4.749);
+\draw[vdeco] (20.227,-4.835) -- (20.397,-4.920);
+% link workflow_activity.activity_id -> vw_function_catalog.activity_id (view derivation)
+\draw[vlink] (8.081,-3.317) -- (6.761,-3.317) -- (6.761,-6.815) -- (5.853,-6.815);
+\draw[vdeco] (7.961,-3.242) -- (7.961,-3.391);
+\draw[vdeco] (6.023,-6.815) -- (5.853,-6.900);
+\draw[vdeco] (6.023,-6.815) -- (5.853,-6.729);
+% link provider.provider_id -> vw_function_catalog.provider_id (view derivation)
+\draw[vlink] (1.980,-15.989) -- (1.485,-15.989) -- (1.485,-7.673) -- (1.980,-7.673);
+\draw[vdeco] (1.860,-15.914) -- (1.860,-16.063);
+\draw[vdeco] (1.810,-7.673) -- (1.980,-7.587);
+\draw[vdeco] (1.810,-7.673) -- (1.980,-7.758);
+% link provider_configuration.conf_id -> vw_function_catalog.conf_id (view derivation)
+\draw[vlink] (8.081,-14.817) -- (6.431,-14.817) -- (6.431,-8.960) -- (5.853,-8.960);
+\draw[vdeco] (7.961,-14.743) -- (7.961,-14.891);
+\draw[vdeco] (6.023,-8.960) -- (5.853,-9.045);
+\draw[vdeco] (6.023,-8.960) -- (5.853,-8.874);
+% link service_execution.se_id -> vw_file_type.se_id (view derivation)
+\draw[vlink] (18.830,-6.155) -- (19.242,-6.155) -- (19.242,-15.989) -- (20.397,-15.989);
+\draw[vdeco] (18.950,-6.229) -- (18.950,-6.080);
+\draw[vdeco] (20.227,-15.989) -- (20.397,-15.903);
+\draw[vdeco] (20.227,-15.989) -- (20.397,-16.074);
+% link file.file_id -> vw_file_type.file_id (view derivation)
+\draw[vlink] (26.751,-12.210) -- (25.843,-12.210) -- (25.843,-16.418) -- (24.193,-16.418);
+\draw[vdeco] (26.630,-12.136) -- (26.630,-12.284);
+\draw[vdeco] (24.363,-16.418) -- (24.193,-16.503);
+\draw[vdeco] (24.363,-16.418) -- (24.193,-16.332);
+% --- group of tables that are not in the thesis figure
+\draw[outside] (1.568,-17.605) rectangle (30.873,-22.902);
+\node[glabel, anchor=north west] at (1.766,-17.738) {Outside the thesis model}; 
+\node[gnote, anchor=north west] at (6.089,-17.762) {tables of the final database that are not in the thesis figure; the views are listed by name only};
+% --- views outside the thesis figure (names only)
+\draw[vbox] (21.800,-18.398) rectangle (26.256,-20.477);
+\node[vhead] at (24.028,-18.727) {Views outside the thesis figure};
+\node[vname] at (21.998,-19.272) {vw\_service\_execution\_files\_agg};
+\node[vname] at (21.998,-19.701) {vw\_file};
+\node[vname] at (21.998,-20.130) {vw\_execution\_file\_detail};
+% --- title and legend
+\node[title, anchor=south west] at (1.980,-1.947) {Denethor provenance database \textemdash{} final state of release V1.1};
+\node[gnote, anchor=north west] at (1.980,-2.013) {14 tables, 7 views; layout of the thesis figure (denethor\_model\_v4)};
+\draw[legend] (1.980,-2.475) rectangle (5.853,-5.610);
+\node[ckey, anchor=west] at (2.112,-2.772) {PK};
+\node[cname, anchor=west] at (2.541,-2.772) {primary key};
+\node[ckey, anchor=west] at (2.112,-3.135) {FK};
+\node[cname, anchor=west] at (2.541,-3.135) {foreign key};
+\draw[fk] (2.112,-3.498) -- (2.838,-3.498);
+\draw[fk] (2.232,-3.572) -- (2.232,-3.424);
+\draw[fk] (2.668,-3.498) -- (2.838,-3.412);
+\draw[fk] (2.668,-3.498) -- (2.838,-3.584);
+\node[cname, anchor=west] at (3.069,-3.498) {one-to-many (FK constraint)};
+\draw[fk] (2.112,-3.861) -- (2.838,-3.861);
+\draw[fk] (2.232,-3.935) -- (2.232,-3.787);
+\draw[fk] (2.718,-3.787) -- (2.718,-3.935);
+\node[cname, anchor=west] at (3.069,-3.861) {one-to-one (PK is also FK)};
+\draw[vlink] (2.112,-4.224) -- (2.838,-4.224);
+\draw[vdeco] (2.232,-4.298) -- (2.232,-4.150);
+\draw[vdeco] (2.668,-4.224) -- (2.838,-4.138);
+\draw[vdeco] (2.668,-4.224) -- (2.838,-4.310);
+\node[cname, anchor=west] at (3.069,-4.224) {derived by a view};
+\begin{scope}
+  \clip[rounded corners=2pt] (2.112,-4.455) rectangle (2.838,-4.719);
+  \fill[hdrview] (2.112,-4.455) rectangle (2.838,-4.719);
+\end{scope}
+\draw[tbord] (2.112,-4.455) rectangle (2.838,-4.719);
+\draw[line width=0.5pt] (2.112,-4.719) -- (2.838,-4.719);
+\node[cname, anchor=west] at (3.069,-4.587) {view (shaded header)};
+\draw[outside] (2.112,-4.818) rectangle (2.838,-5.082);
+\node[cname, anchor=west] at (3.069,-4.950) {not in the thesis figure};
+\end{tikzpicture}
+\end{document}

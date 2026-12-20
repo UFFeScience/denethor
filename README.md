@@ -2,7 +2,7 @@
 
 **Run scientific workflows on AWS Lambda, Amazon EC2 or your own machine, capture their provenance and performance data, export it as W3C PROV, and turn real executions into scheduling instances for hybrid VM–serverless research.**
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![License: GPL v3+](https://img.shields.io/badge/License-GPLv3%2B-blue.svg)](LICENSE)
 ![Python 3.10](https://img.shields.io/badge/python-3.10-blue)
 ![AWS Lambda](https://img.shields.io/badge/AWS-Lambda-orange)
 ![Amazon EC2](https://img.shields.io/badge/AWS-EC2-orange)
@@ -118,7 +118,7 @@ The bundled workflow builds phylogenetic trees from protein sequences and mines 
 denethor/
 ├── conf/                        # Workflow specification and environment configuration
 ├── database/                    # Schema, maintenance and adjustment scripts, database dumps, evaluation queries
-├── docs/                        # Detailed guides (AWS setup, Lambda, instance file format, …)
+├── docs/                        # Detailed guides (AWS setup, Lambda, instance file format, …) and the schema diagram
 ├── resources/
 │   ├── data/
 │   │   ├── full_dataset/        # 201 protein FASTA files (workflow input)
@@ -158,7 +158,7 @@ denethor/
 ## Requirements
 
 - **Operating system:** Linux. The scripts were written on Ubuntu 22.04; EC2 instances use Amazon Linux. A ClustalW binary for Windows is also included.
-- **Python 3.10.** The Lambda functions use the `python3.10` runtime, the published executions ran on it, and the pinned Biopython 1.81 targets it.
+- **Python 3.10.** The Lambda functions use the `python3.10` runtime, the published Lambda executions ran on it, and the pinned Biopython 1.81 targets it. The EC2 scripts (`scripts/aws/ec2/`) install Python 3.11 on the instance instead: Amazon Linux 2023 does not package Python 3.10 (its system Python is 3.9, and it packages 3.11 to 3.14).
 - **ClustalW 2.1:** bundled in `resources/libs/`.
 - **Python packages** (`requirements.txt`): Biopython 1.81, DendroPy 4.6.1, boto3, SQLAlchemy, psycopg2, paramiko, python-dotenv, prov (with its XML support) and pytest.
 - **For cloud runs:** an AWS account and the AWS CLI v2, with access to S3, Lambda, CloudWatch Logs and IAM (EC2 optional).
@@ -440,11 +440,11 @@ cd scripts/aws/ec2
 ./connect_to_instance.sh
 ```
 
-On the instance (Python 3.10 or later), install the dependencies and replay a Lambda run:
+On the instance, with the Python 3.11 that the scripts installed, install the dependencies (`copy_denethor_to_instance.sh src` already does it) and replay a Lambda run:
 
 ```bash
-pip install -r requirements_aws.txt
-python3 src/run_on_aws_ec2.py --inputs-from resources/logs/aws_lambda/run_metadata_<timestamp>.json
+python3.11 -m pip install -r requirements_aws.txt
+python3.11 src/run_on_aws_ec2.py --inputs-from resources/logs/aws_lambda/run_metadata_<timestamp>.json
 ```
 
 The metadata file must be on the instance, at the path given to `--inputs-from`. The memory size is 1024 MB unless `--memory` says otherwise. Logs and the run metadata are written to `resources/logs/aws_ec2/`. Back on your machine, fetch them with:
@@ -535,6 +535,8 @@ erDiagram
 | `vm_configurations`, `bucket_ranges` | VM types (slowdown, cost, storage, bandwidth) and S3 pricing tiers |
 
 Useful extras: the views `vw_task` (the distinct tasks, activity + inputs + outputs, used for instance generation), `vw_service_execution_task` and `vw_service_execution_files_agg`, on which the two are built, `vw_file_type`, `vw_function_catalog`, `vw_file` and `vw_execution_file_detail` (one row per activation, file and transfer type, read by the derivation-path query); the procedure `CALL delete_execution_data('wetag_…')`, which deletes one execution's data; and the evaluation queries in `database/thesis_queries/` and `database/article_queries/`. `database/schema.sql` is the complete schema of the published database (14 tables, 7 views): besides the tables above, it has `file_original_values`, with the size of the input files as the functions read them, and `file_metrics`.
+
+The diagram of that schema, with every table, column and key and the seven views, is in [docs/schema/denethor_schema_v1.1.pdf](docs/schema/denethor_schema_v1.1.pdf). Its TikZ source, `docs/schema/denethor_schema_v1.1.tex`, is generated from `database/schema.sql` by `docs/schema/generate_schema_tikz.py`, which also checks an existing source against the schema (`--check`).
 
 ## Exporting provenance as W3C PROV
 
@@ -709,4 +711,4 @@ If Denethor contributes to your research, please cite the software and the publi
 
 ## License
 
-Denethor is released under the [GNU General Public License v3.0](LICENSE). The data produced with it and distributed in this repository (execution logs and run metadata, database dumps, CSV files and scheduling instances) are distributed under the same license. The 201 input FASTA files in `resources/data/full_dataset/` are third-party protein sequences, redistributed as obtained under the terms of their original sources.
+Denethor is released under the [GNU General Public License](LICENSE), version 3 or (at your option) any later version. The data produced with it and distributed in this repository (execution logs and run metadata, database dumps, CSV files and scheduling instances) are distributed under the same license. The 201 input FASTA files in `resources/data/full_dataset/` are third-party protein sequences, redistributed as obtained under the terms of their original sources.

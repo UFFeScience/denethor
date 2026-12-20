@@ -76,7 +76,7 @@ def download_single_file_from_s3(file_name: str,
 
     start_time = timeit.default_timer()
     
-    validade_required_params(file_name, file_path, s3_bucket)
+    validate_required_params(file_name, file_path, s3_bucket)
     
     # depending on how the request is made, the file name may already be included in s3_key
     if not s3_key.endswith(file_name):
@@ -152,7 +152,7 @@ def upload_single_file_to_s3(file_name: str,
                              s3_key: str) -> float:
     start_time = timeit.default_timer()
     
-    validade_required_params(file_name, file_path, s3_bucket)
+    validate_required_params(file_name, file_path, s3_bucket)
     
     try:
         s3_key_upload = os.path.join(s3_key, file_name)
@@ -246,7 +246,7 @@ def list_files_in_s3(s3_bucket: str, s3_key: str) -> list:
     return file_list
 
 
-def validade_required_params(file_name: str, file_path: str, s3_bucket: str) -> None:
+def validate_required_params(file_name: str, file_path: str, s3_bucket: str) -> None:
     if file_name is None or file_name == '':
         raise ValueError('file_name cannot be None when downloading/uploading from S3!')
     
