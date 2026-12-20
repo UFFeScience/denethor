@@ -7,9 +7,10 @@ This repository intentionally keeps related parts in a single codebase.
   scheduling instances from the recorded executions.
 - Main paths:
 - `src/denethor/`
-- `src/run_workflow_on_aws_lambda.py`
-- `src/run_workflow_on_aws_ec2_or_local.py`
-- `src/import_provenace_using_metadata_file.py`
+- `src/run_on_aws_lambda.py`
+- `src/run_on_aws_ec2.py`
+- `src/run_locally.py`
+- `src/import_provenance.py`
 - `src/export_provenance.py`
 - `src/generate_instances.py`
 
@@ -29,15 +30,12 @@ This repository intentionally keeps related parts in a single codebase.
 - Main path:
 - `src/file_metrics/`
 
-## 5) Instance validation and cost analysis
-- Purpose: validate the consistency of instance files and compare the cost of running each task on functions
-  and on VMs.
+## 5) Instance validation
+- Purpose: validate the consistency of instance files.
 - Main paths:
-- `src/instance_modeling/validate_instance_file.py`
-- `src/instance_modeling/instance_cost_analysis.py`
-- `src/instance_modeling/local_maf_runner.py` (local replica of activities 3 and 4, used to compute the file hashes)
+- `src/denethor/instance_generator/validation.py`
+- `src/generate_instances.py --validate` (command line)
 
 ## Why all in one repository?
 Operationally, these parts depend on each other in the same execution and data lifecycle:
-workflow execution -> metrics/provenance capture -> provenance database -> instance generation -> validation and
-analysis.
+workflow execution -> metrics/provenance capture -> provenance database -> instance generation -> validation.

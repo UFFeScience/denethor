@@ -238,4 +238,4 @@ Provenance database (measured executions)
 ## Reading and validation
 
 - Parser: `src/denethor/instance_generator/instance_io.py` — class `InstanceParser`, returns `ParsedInstance`
-- Validation: `src/instance_modeling/validate_instance_file.py` — checks consistency between the header counters and the rows of each section, ID references between sections, etc.
+- Validation: `src/generate_instances.py --validate` (rules in `src/denethor/instance_generator/validation.py`) — checks consistency between the header counters and the rows of each section, ID references between sections, etc.

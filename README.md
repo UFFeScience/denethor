@@ -75,14 +75,14 @@ flowchart LR
     EXP --> PROVDOC["W3C PROV documents"]
     DB --> GEN["Instance generator"]
     GEN --> INST["Instance files"]
-    INST --> VAL["Validator and cost analysis"]
+    INST --> VAL["Validator"]
 ```
 
 The repository deliberately keeps related parts together, because each one feeds the next (see [docs/repository_domains.md](docs/repository_domains.md)):
 
 | Part | Purpose | Main paths |
 | --- | --- | --- |
-| Denethor core | Workflow execution, provenance capture, provenance export, instance generation from real executions | `src/denethor/`, `src/run_workflow_*.py`, `src/import_provenace_using_metadata_file.py`, `src/export_provenance.py`, `src/generate_instances.py` |
+| Denethor core | Workflow execution, provenance capture, provenance export, instance generation from real executions | `src/denethor/`, `src/run_on_aws_lambda.py`, `src/run_on_aws_ec2.py`, `src/run_locally.py`, `src/import_provenance.py`, `src/export_provenance.py`, `src/generate_instances.py` |
 | Provenance database | Schema, maintenance scripts, the published database and the evaluation queries | `database/` |
 | Example workflow | A phylogenetic analysis used as workload and metric source | `src/lambda/`, `conf/workflow_spec.json` |
 | file_metrics | Measures S3 upload/download times | `src/file_metrics/` |
@@ -91,7 +91,7 @@ The repository deliberately keeps related parts together, because each one feeds
 
 - **One handler, three providers.** Activities are plain Python modules with a `handler(event, context)` function. They are deployed as Lambda functions, or imported and called directly on a VM or locally.
 - **Two execution strategies.** `for_each_input` invokes the activity once per input item (parallel fan-out); `for_all_inputs` invokes it once for the whole set (aggregation).
-- **Parameter sweeps.** A single run executes the workflow for several input sizes and several Lambda memory configurations, and records every execution in a `run_metadata_<timestamp>.json` file.
+- **Parameter sweeps.** A single run executes the workflow for several input sets and several memory sizes, and records every execution in a `run_metadata_<timestamp>.json` file.
 - **A single workflow specification.** `conf/workflow_spec.json` declares the workflow, its activities, the statistics to extract from the logs and the provider configurations.
 - **Log-based provenance.** Activities write structured log records. The statistics to extract are declared in the specification, so you can capture a new metric by logging it and declaring it, without changing the importer.
 - **Relational provenance model** with views for analysis and a procedure to delete a single execution.
@@ -141,11 +141,11 @@ denethor/
 │   │   ├── monitor/             # Execution monitoring
 │   │   └── utils/               # AWS, file and general helpers, workflow specification reader
 │   ├── lambda/                  # Activity handlers of the example workflow (+ JSON test events)
-│   ├── instance_modeling/       # Instance validator and cost analysis
 │   ├── file_metrics/            # S3 transfer-time measurement utility
-│   ├── run_workflow_on_aws_lambda.py
-│   ├── run_workflow_on_aws_ec2_or_local.py
-│   ├── import_provenace_using_metadata_file.py
+│   ├── run_on_aws_lambda.py
+│   ├── run_on_aws_ec2.py
+│   ├── run_locally.py
+│   ├── import_provenance.py
 │   ├── export_provenance.py
 │   └── generate_instances.py
 ├── tests/                       # Test suite (pytest)
@@ -285,31 +285,31 @@ AMI_DESCRIPTION="Denethor AMI"
 No AWS account or database is needed for a local run.
 
 1. Install the project as described in [Installation](#installation).
-2. In `src/run_workflow_on_aws_ec2_or_local.py`, set the provider at the top of `main()`:
-
-   ```python
-   PROVIDER = const.LOCAL
-   ```
-
-3. From the repository root, run:
+2. From the repository root, print the plan of a run without executing anything:
 
    ```bash
-   python src/run_workflow_on_aws_ec2_or_local.py
+   python src/run_locally.py --dry-run
    ```
 
-   By default the script replays the input selection recorded in `resources/logs/aws_lambda/run_metadata_2025-06-06T16_28_00UTC.json` (a 4-file run). Pass another metadata file name to replay a different run:
+3. Run it (by default, one execution on the first 2 input files, with 1024 MB):
 
    ```bash
-   python src/run_workflow_on_aws_ec2_or_local.py run_metadata_<timestamp>.json
+   python src/run_locally.py
    ```
 
-   To choose input files yourself, set `METADATA_DIR = None` and fill in the dictionary under *OPÇÃO 2.2* (manual file selection) in the same script:
+   To repeat the input sets of an earlier run, give its run metadata file:
 
-   ```python
-   workflow_input_files_by_count = {
-       "2": ["ORTHOMCL371", "ORTHOMCL1313"],
-   }
+   ```bash
+   python src/run_locally.py --inputs-from resources/logs/aws_lambda/run_metadata_2025-06-06T16_28_00UTC.json
    ```
+
+   To choose the input files yourself, name them:
+
+   ```bash
+   python src/run_locally.py --inputs ORTHOMCL1,ORTHOMCL256
+   ```
+
+   The options are described in [6. Run the workflow](#6-run-the-workflow).
 
 **Outputs:**
 
@@ -400,29 +400,36 @@ The scripts always use the latest version of both layers. If the function alread
 
 ### 6. Run the workflow
 
-The sweep is set at the top of `main()` in `src/run_workflow_on_aws_lambda.py`, with these values; edit them for another sweep:
-
-```python
-PROVIDER = const.AWS_LAMBDA
-MEMORY_LIST = [128, 256, 512, 1024, 2048]   # one Lambda configuration per value
-FILE_COUNT_LIST = [2, 5, 10]                # number of input files per execution
-FILE_SELECTION_MODE = "first"               # "first" or "random"
-ACTIVE_STEPS = None                         # or a list of activity names to run
-```
-
-From the repository root:
+The published Lambda sweep (five memory sizes, input sets of 2, 5 and 10 files) is one command, from the repository root:
 
 ```bash
-python src/run_workflow_on_aws_lambda.py
+python src/run_on_aws_lambda.py --memory 128 256 512 1024 2048 --inputs first:2 --inputs first:5 --inputs first:10
 ```
 
-Every combination of file count and memory size is one workflow execution. Functions are invoked synchronously, and the run is recorded in `resources/logs/aws_lambda/run_metadata_<timestamp>.json`, the input for the provenance import.
+The three entry points, `src/run_on_aws_lambda.py`, `src/run_on_aws_ec2.py` and `src/run_locally.py`, each fixed to its provider, take the same options:
 
-> This script loads the provenance services at start-up, so the PostgreSQL database in `.env` must be reachable before you run it (see [Capturing provenance](#capturing-provenance)).
+| Option | Meaning |
+| --- | --- |
+| `--spec`, `--env` | Workflow specification (default `conf/workflow_spec.json`) and environment properties (default `conf/env.properties`) |
+| `--memory MB [MB ...]` | Memory sizes, in MB (default: 128 on Lambda, 1024 on EC2 and locally). On Lambda and EC2, each value must be a configuration of the provider in the specification |
+| `--inputs SELECTION` | An input set: `first:N` (the first N files of the input folder), `random:N` or file names such as `ORTHOMCL1,ORTHOMCL256`. Repeat it for several sets of the same kind (default: `first:2`); two sets of the same size are refused |
+| `--inputs-from RUN_METADATA` | Repeat the input sets and the active activities of an earlier run (path relative to the repository root) |
+| `--seed` | With `random:N`: the seed of the draw. Without it, a seed is drawn and recorded in the run metadata as `run_details.seed`; the same seed repeats the draw |
+| `--activities A,B` | Run only these activities; the others are set inactive |
+| `--import` | Import the provenance of each execution right after it, in the same process (off by default; needs the database of `.env`; not available for local runs) |
+| `--dry-run` | Print the plan and stop: no provider is called, no database is opened, no file is written |
+
+Every input set runs once per memory size, and each pair is one workflow execution. Executions run one after the other; on Lambda, the functions are invoked synchronously.
+
+The input selection (`--inputs`, `--inputs-from`, `--seed`) is a layer of these run scripts, made for the example workflow (`src/denethor/executor/input_selection.py`). It chooses the files of each input set and records how in the run details of the run metadata file, under the keys of the archived runs: `file_selection_mode`, `file_count_list`, `workflow_input_files_by_count` and, for a random draw, `seed`. The execution plan, the Monitor, the executor and the importer take the input sets as lists of files and do not know how they were chosen, and the database does not record it.
+
+The run is recorded in `resources/logs/<provider>/run_metadata_<start time>.json`, the input for the provenance import. The file is written when the run starts and rewritten after each execution, so an interrupted run keeps the executions that finished. A failed execution (an activity raised an error, a Lambda call failed, ...) is recorded with its error, and the run goes on to the next execution. The exit code is `1` if any execution failed (or, with `--import`, any import), `0` otherwise, and `2` for invalid options.
+
+Running does not need the database; only `--import` does (see [Capturing provenance](#capturing-provenance)).
 
 ## Running on Amazon EC2
 
-On EC2, the activities run as plain Python modules on the instance, reading inputs from its disk. The usual pattern is to replay the input sets of a Lambda run, so that both providers are measured on the same data.
+On EC2, the activities run as plain Python modules in the process started on the instance, reading inputs from its disk, so run `src/run_on_aws_ec2.py` on the instance. The usual pattern is to replay the input sets of a Lambda run, so that both providers are measured on the same data.
 
 ```bash
 cd scripts/aws/ec2
@@ -437,10 +444,10 @@ On the instance (Python 3.10 or later), install the dependencies and replay a La
 
 ```bash
 pip install -r requirements_aws.txt
-python3 src/run_workflow_on_aws_ec2_or_local.py run_metadata_<timestamp>.json
+python3 src/run_on_aws_ec2.py --inputs-from resources/logs/aws_lambda/run_metadata_<timestamp>.json
 ```
 
-The metadata file must be present under `resources/logs/aws_lambda/` on the instance. Logs are written to `resources/logs/aws_ec2/`. Back on your machine, fetch them with:
+The metadata file must be on the instance, at the path given to `--inputs-from`. The memory size is 1024 MB unless `--memory` says otherwise. Logs and the run metadata are written to `resources/logs/aws_ec2/`. Back on your machine, fetch them with:
 
 ```bash
 ./retrieve_log_file_from_instance.sh <search_term> [instance_id]
@@ -482,17 +489,21 @@ These scripts create the tables and views of the published database, except the 
 ### 2. Import a run
 
 ```bash
-python src/import_provenace_using_metadata_file.py resources/logs/aws_lambda/run_metadata_<timestamp>.json
+python src/import_provenance.py resources/logs/aws_lambda/run_metadata_<timestamp>.json
 ```
 
 Each argument is a run metadata file or a folder; a folder imports every run metadata file in it and skips the other JSON files (logs converted to JSON, run summaries). Both layouts of the archive are read: one file per group of executions (`run_metadata_<timestamp>.json`) and one file per execution (`wetag_<ms>_<n>_files__<memory>_memory.json`, runs 1 to 3). A block that a file does not carry (runs 1 and 2 have no provider, workflow or statistics block) comes from `conf/workflow_spec.json`.
 
 For each execution, the importer registers the providers, configurations, workflow, activities and statistics it does not find, then the workflow execution, and then, for every active step, retrieves and parses the logs and stores the activations with their files, transfers and statistics. Each row is looked up by its natural key: the execution by `execution_tag`, an activation by its request id within the execution, a configuration by provider and memory size, the provider by tag, the workflow, activities and statistics by name. What is found is kept as it is, so importing a run again writes nothing, and importing a metadata file that has gained executions adds only the new ones. Each activation is written in one transaction with its transfers and statistics: if an import stops, what was committed stays, and running the same command again imports what is missing. The output ends with the activations imported and already recorded for each execution.
 
+A failed execution is imported too: its `workflow_execution.info` gets `FAILED: <activity>: <ErrorType>: <message>`. The activations of the activities before the failed one are imported as usual, those of the failed activity are imported if its log exists, and the activities after it are not imported, so their logs are not needed. The error lines found in the logs (a Lambda "Task timed out" line, an `[ERROR]` line) go to `service_execution.error_message` of the activation. A completed execution still needs every log. The run metadata file has optional keys for this: `run_details.seed` (the seed of a `random:N` draw) and, per execution, `errors` (a list of strings) and `failed_activity`. The rest of its format is unchanged.
+
+The run scripts can also import each execution right after it, with `--import` ([6. Run the workflow](#6-run-the-workflow)).
+
 With `--offline`, the importer never calls AWS: it reads the log files that an earlier import saved, from the folder of each metadata file or from `--logs-dir`, writes nothing next to them, and checks that the log of every active step exists before the first write of an execution. This is how a run archived under `resources/logs/` is imported again without an AWS account:
 
 ```bash
-python src/import_provenace_using_metadata_file.py resources/logs/aws_lambda/run_1__first_n_files_002_to_050 --offline
+python src/import_provenance.py resources/logs/aws_lambda/run_1__first_n_files_002_to_050 --offline
 ```
 
 The offline import covers the 228 executions of groups 1 to 4 (folders `run_1` to `run_4` of `resources/logs/aws_lambda/` and `resources/logs/aws_ec2/`); the test executions (`we_id` 1 to 67) and the table `file_metrics` are not covered. The result is the database before the adjustments: it equals the dump of 2025-06-29 (`database/backup_29-06-2025/`) apart from the 642,400 duplicated transfer rows of the dump and the estimated input transfer of `maf_database_creator` on Lambda in groups 1 to 3, where the logs hold the measured value. It is not the published database, which is that dump after the adjustments of `database/adjustments/`; the adjustments address rows by identifier and are written for the dump. `scripts/verify_import_from_logs.sh` runs this comparison (about 30 minutes). A configuration the database lacks takes the values of the file it comes from, so in an empty database the configurations come from `conf/workflow_spec.json` when runs 1 or 2 are imported first.
@@ -577,6 +588,8 @@ PYTHONPATH=src python src/generate_instances.py 68-134 --list
 PYTHONPATH=src python src/generate_instances.py 68-72 124 --output-dir resources/data/instance_files
 ```
 
+The generator does not use an execution whose `workflow_execution.info` is set: a failed execution, or one of the 15 test executions marked by `database/adjustments/08`. Given alone, such an execution stops the generator with an error; inside a range it is left out and listed on the error output. The WE_IDs are optional when `--validate` is given ([Validation](#validation)).
+
 Find the IDs of the executions to combine (`we_id` in `workflow_execution`) with `--list`; the execution groups are listed in [database/README.md](database/README.md). Files are named `I<inputs>_T<tasks>_C<configs>_D<data>_VM<vms>__fx<we_ids>__vm<we_ids>.txt`. The generator stops with an error when an execution given alone does not exist or has no activations, when an input set has no function execution or no VM execution, and when the sections of the instance do not agree (for example, a task without computation time in the VM executions, or not run in every configuration found). It does not check that every Lambda configuration is there: `68-71 124` (four of the five memory sizes) writes an instance with four configurations.
 
 | Option | Meaning |
@@ -589,20 +602,22 @@ Find the IDs of the executions to combine (`we_id` in `workflow_execution`) with
 
 `resources/data/instance_files/phylotreeminer/` holds the 38 instances of the published executions, with a manifest (`instances.csv`) that gives, for each one, the executions it comes from and its SHA-256. The thesis uses 42 instances: these 38, measured, and four larger ones (`I125_T376`, `I150_T451`, `I175_T526` and `I201_T604`), extrapolated from these executions and not in this repository. The files `I060` to `I100` replace the ones of release V1.0, which were generated from the database with the duplicated rows of `execution_file` and were inconsistent ([phylotreeminer/README.md](resources/data/instance_files/phylotreeminer/README.md)). The earlier instance sets, removed from this release, remain in tag V1.0, under `resources/data/instance_files/`.
 
-### Validation and cost analysis
+### Validation
 
 ```bash
-# Validate the published instances (the default), one file or a whole directory
-python src/instance_modeling/validate_instance_file.py
-python src/instance_modeling/validate_instance_file.py path/to/instance.txt
+# Validate the published instances (the default), without a database
+python src/generate_instances.py --validate
 
-# Also write a JSON report
-python src/instance_modeling/validate_instance_file.py path/to/dir --output-json report.json
+# Validate files or whole directories, and also write a JSON report
+python src/generate_instances.py --validate path/to/instance.txt path/to/dir --output-json report.json
+
+# Generate instances and validate each file just written (the WE_IDs come before --validate)
+python src/generate_instances.py 68-72 124 --validate
 ```
 
-The validator checks header counts against section rows, ID references across sections, the static/dynamic marking of the files against the task lists, value domains, the storage price ranges, the counts in the file name, and whether each configuration's duration matches CPU + read + write (`task_time_init` is not part of it). A warning flags a task whose mean read or write time in the matrix differs from the times of its files in the data section. It exits with `0` (no errors; warnings allowed), `1` (no files found) or `2` (errors found). The 38 published instances pass without errors or warnings.
+The validator checks header counts against section rows, ID references across sections, the static/dynamic marking of the files against the task lists, value domains, the storage price ranges, the counts in the file name, whether each configuration's duration matches CPU + read + write (`task_time_init` is not part of it), and the origin (rule V7.2): the executions in the file name (`__fx<ids>__vm<ids>`) or, when the name has none, in the `instances.csv` next to the file must be well formed, with at least one function execution, at least one VM execution and none in both. A warning flags a task whose mean read or write time in the matrix differs from the times of its files in the data section, a read time given for a file that no task reads (the generator writes `None`; the schedule never uses the value), an origin that cannot be checked, and a number of function executions that differs from `#config`. It exits with `0` (no errors; warnings allowed), `1` (no files found) or `2` (errors found). The JSON report lists the files checked under `paths`. The 38 published instances pass without errors or warnings.
 
-`src/instance_modeling/instance_cost_analysis.py` prints the cheapest all-function and all-VM assignment for each task of the instance files or directories given on the command line (default: the published instances). The cost on a VM is `(vm_cpu_time × cpu_slowdown + read + write) × cost_per_second`, in continuous seconds. `src/denethor/instance_generator/instance_io.py` provides the parser (`InstanceParser` → `ParsedInstance`) for use in your own code.
+The rules are in `src/denethor/instance_generator/validation.py`. `src/denethor/instance_generator/instance_io.py` provides the parser (`InstanceParser` → `ParsedInstance`) for use in your own code.
 
 ## The file_metrics utility
 
@@ -626,7 +641,7 @@ The repository includes the raw data of the experiments run with Denethor, so th
 python -m pytest
 ```
 
-The tests cover the provenance exporter, its command-line script, the provenance importer (offline, from short logs cut from the archived ones), the instance generator and the reader of the workflow specification, and run in about 45 seconds. They make no request to AWS. The tests that need a database start a scratch PostgreSQL server in a temporary folder, so `initdb` and `pg_ctl` must be installed (set `DENETHOR_TEST_PG_BIN` to their folder if they are not found); without them, those tests are skipped.
+The tests cover the provenance exporter, its command-line script, the provenance importer (offline, from short logs cut from the archived ones, including the import of failed executions), the execution plan, the execution monitor and the run entry points (with fake activities), the instance generator and its validator, and the reader of the workflow specification, and run in about 50 seconds. They make no request to AWS. The tests that need a database start a scratch PostgreSQL server in a temporary folder, so `initdb` and `pg_ctl` must be installed (set `DENETHOR_TEST_PG_BIN` to their folder if they are not found); without them, those tests are skipped.
 
 ## Further documentation
 
@@ -646,7 +661,7 @@ The tests cover the provenance exporter, its command-line script, the provenance
 
 ## Known limitations
 
-- The run scripts take their parameters (provider, memory sizes, file counts) as constants in `main()` rather than on the command line; the import script, `src/export_provenance.py` and `src/generate_instances.py` take command-line options.
+- Executions run one after the other, and with `--import` each import runs before the next execution starts.
 - The EC2 provider runs the handlers on the machine where the script is started; there is no remote invocation from a separate orchestrator yet.
 - Provenance import supports the `aws_lambda` and `aws_ec2` providers; local runs produce logs and metadata but are not imported.
 - The Lambda functions use the `python3.10` runtime, on which the published executions ran. AWS deprecated it on 31 October 2026 and will block the creation of new functions with it; a new deployment needs a later runtime, which this release has not been tested on.
