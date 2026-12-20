@@ -107,8 +107,8 @@ def parse_execution_logs(
         statistics (dict): The dictionary containing the statistics.
         unfinished_end_time_ms (int): for the activity where a failed execution stopped, the end of the execution.
             On a VM (and locally) the activities run in the process, so the activation that raised wrote its START
-            record and no END: it gets this end time, and a duration from its start to it. Without it, an
-            activation without END is an error (a truncated log).
+            record and no END: it gets this end time, and a duration from its start to it (zero included); a START
+            after this end time is refused. Without it, an activation without END is an error (a truncated log).
 
     Returns:
         bool: True when the activation has its END record.
@@ -156,7 +156,14 @@ def parse_execution_logs(
 
     finished = service_execution.end_time is not None
     if not finished and unfinished_end_time_ms is not None and service_execution.start_time is not None:
-        service_execution.end_time = du.convert_ms_to_datetime(unfinished_end_time_ms)
+        execution_end = du.convert_ms_to_datetime(unfinished_end_time_ms)
+        if service_execution.start_time > execution_end:
+            raise ValueError(
+                f"ServiceExecution has no END record and starts after the end of the execution: "
+                f"{describe_activation(service_execution)} started at {service_execution.start_time.isoformat()}, "
+                f"the execution ended at {execution_end.isoformat()}"
+            )
+        service_execution.end_time = execution_end
         if service_execution.duration is None:
             elapsed = service_execution.end_time - service_execution.start_time
             service_execution.duration = elapsed.total_seconds() * 1000

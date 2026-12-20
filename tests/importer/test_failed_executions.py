@@ -236,3 +236,73 @@ def test_a_failed_execution_between_two_completed_ones_lets_the_three_be_importe
     again = importer(provdb, metadata)
     assert again.returncode == 0, again.stdout[-3000:] + again.stderr
     assert fingerprint(provdb) == before
+
+
+def _fail_at_the_creator(folder, cut="maf_database_creator", failed_activity="maf_database_creator", **times):
+    """The EC2 fixture as an execution that failed: the log of ``cut`` ends at the START of its second activation."""
+    aggregator = folder / f"log_{EC2_TAG}_maf_database_aggregator.log"
+    if aggregator.exists():
+        aggregator.unlink()
+    unfinished = _cut_after_second_start(folder / f"log_{EC2_TAG}_{cut}.log")
+    path, metadata = _ec2_metadata(folder)
+    metadata["errors"] = [VM_ERROR]
+    if failed_activity:
+        metadata["failed_activity"] = failed_activity
+    metadata.update(times)
+    path.write_text(json.dumps(metadata, indent=4), "utf-8")
+    return path, unfinished
+
+
+@pytest.mark.pg
+def test_an_activation_without_end_before_the_failed_activity_is_an_error(provdb, importer, logs):
+    path, unfinished = _fail_at_the_creator(logs / "ec2", cut="subtree_constructor")
+    result = importer(provdb, path)
+    assert result.returncode == 1
+    assert (f"ServiceExecution is missing end_time for: request_id {unfinished} of activity subtree_constructor "
+            "(no END record: a truncated log)") in result.stdout + result.stderr
+
+
+@pytest.mark.pg
+def test_without_failed_activity_an_activation_without_end_is_an_error(provdb, importer, logs):
+    path, unfinished = _fail_at_the_creator(logs / "ec2", failed_activity=None)
+    result = importer(provdb, path)
+    assert result.returncode == 1
+    assert (f"ServiceExecution is missing end_time for: request_id {unfinished} of activity maf_database_creator "
+            "(no END record: a truncated log)") in result.stdout + result.stderr
+
+
+@pytest.mark.pg
+def test_an_activation_without_end_that_starts_after_the_end_of_the_execution_is_refused(provdb, importer, logs):
+    # its START is at 22:03:29.978; the execution ends 100 ms before
+    path, unfinished = _fail_at_the_creator(logs / "ec2", workflow_end_time_ms=1745013809878)
+    result = importer(provdb, path)
+    assert result.returncode == 1
+    output = result.stdout + result.stderr
+    assert (f"ServiceExecution has no END record and starts after the end of the execution: request_id {unfinished} "
+            "of activity maf_database_creator started at 2025-04-18T22:03:29.978000+00:00, the execution ended at "
+            "2025-04-18T22:03:29.878000+00:00") in output
+    assert query(provdb, "SELECT count(*) FROM service_execution WHERE request_id = %s", (unfinished,)) == [(0,)]
+
+
+@pytest.mark.pg
+def test_an_activation_without_end_that_starts_at_the_end_of_the_execution_has_zero_duration(provdb, importer, logs):
+    # its START (22:03:29.978) is the end of the execution: the common case of a real failure on a VM
+    path, unfinished = _fail_at_the_creator(logs / "ec2", workflow_end_time_ms=1745013809978)
+    result = importer(provdb, path)
+    assert result.returncode == 0, result.stdout[-3000:] + result.stderr
+    assert query(provdb, """SELECT se.duration, se.end_time = we.end_time, se.error_message
+                            FROM service_execution se JOIN workflow_execution we USING (we_id)
+                            WHERE se.request_id = %s""", (unfinished,)) == [(0, True, VM_ERROR)]
+
+
+@pytest.mark.pg
+def test_the_error_line_of_the_log_comes_before_the_error_of_the_run_metadata(provdb, importer, logs):
+    folder = logs / "ec2"
+    path, unfinished = _fail_at_the_creator(folder)
+    log_error = "PermissionError: [Errno 13] Permission denied: '/from_the_log'"
+    with open(folder / f"log_{EC2_TAG}_maf_database_creator.log", "a", encoding="utf-8") as log:
+        log.write(f"[ERROR] 2025-04-18T22:03:29.990Z {log_error}\n")
+    result = importer(provdb, path)
+    assert result.returncode == 0, result.stdout[-3000:] + result.stderr
+    assert query(provdb, "SELECT error_message FROM service_execution WHERE request_id = %s",
+                 (unfinished,)) == [(log_error,)]
