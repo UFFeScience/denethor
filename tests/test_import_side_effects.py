@@ -5,10 +5,15 @@ the suite listed objects in S3. This test reads every ``.py`` file of ``src/``, 
 ``database/`` with :mod:`ast`, without importing it, and fails when a statement that runs at import time (module
 level, a class body, a decorator or a default argument, outside ``if __name__ == "__main__":``) calls
 
-* the network (AWS, HTTP, sockets, SSH, a database connection),
+* a function of a network library (AWS, HTTP, sockets, SSH, ``psycopg2.connect``, ``sqlalchemy.create_engine``),
 * a subprocess,
 * the removal of a file or folder, or
 * a function defined in the same file.
+
+Only a direct call is recognized, by its name in the file itself (after resolving the imports). A call that
+reaches the network through a function of the project passes: ``aws_utils.list_files_in_s3(...)`` at module
+level, or ``conn.Connection().get_session()`` in ``src/denethor/core/repository/__init__.py``, which opens the
+database session on import. ``test_import_runtime_effects.py`` imports the modules and catches what they do.
 
 Legitimate cases go in ``ALLOWED``, one reason each. An entry that no longer matches anything also fails the
 test, so the list cannot grow stale.

@@ -3,9 +3,15 @@
 Three guarantees hold for every test, whatever it imports:
 
 * the database variables of the environment are removed and the AWS credentials are dummies;
-* a request to AWS, an SSH connection or a socket to another machine fails immediately, from the moment this file is
-  imported: a call left at module level in a test file fails during collection, before it leaves the machine;
+* a request to AWS, an SSH connection, a socket to another machine (``connect``, ``connect_ex`` and, for UDP,
+  ``sendto``) or a name lookup of another machine (``getaddrinfo``, ``gethostbyname``, ``gethostbyname_ex``) fails
+  immediately, from the moment this file is imported: a call left at module level in a test file fails during
+  collection, before it leaves the machine;
 * a database connection that does not go to the scratch server started for the tests is forced read-only.
+
+Two things stay outside the network guards: a subprocess, which does not inherit them (a child Python has them only
+if it imports this file again), and the class ``_socket.socket``, whose methods are not the ones patched on
+``socket.socket``.
 
 Fixtures
     ``pg_server``  a scratch PostgreSQL server (``initdb`` in a temporary folder, Unix socket only), one per session;
@@ -75,7 +81,10 @@ def _checked_address(sock, address):
 
 _real_socket_connect = socket.socket.connect
 _real_socket_connect_ex = socket.socket.connect_ex
+_real_socket_sendto = socket.socket.sendto
 _real_getaddrinfo = socket.getaddrinfo
+_real_gethostbyname = socket.gethostbyname
+_real_gethostbyname_ex = socket.gethostbyname_ex
 
 
 def _guarded_socket_connect(self, address):
@@ -88,15 +97,37 @@ def _guarded_socket_connect_ex(self, address):
     return _real_socket_connect_ex(self, address)
 
 
-def _guarded_getaddrinfo(host, *args, **kwargs):
+def _guarded_socket_sendto(self, data, *args):
+    _checked_address(self, args[-1])  # sendto(data, address) or sendto(data, flags, address)
+    return _real_socket_sendto(self, data, *args)
+
+
+def _checked_lookup(host):
     if not _is_loopback(host):
         raise AssertionError(f"unexpected name lookup during the tests: {host!r}")
+
+
+def _guarded_getaddrinfo(host, *args, **kwargs):
+    _checked_lookup(host)
     return _real_getaddrinfo(host, *args, **kwargs)
+
+
+def _guarded_gethostbyname(host):
+    _checked_lookup(host)
+    return _real_gethostbyname(host)
+
+
+def _guarded_gethostbyname_ex(host):
+    _checked_lookup(host)
+    return _real_gethostbyname_ex(host)
 
 
 socket.socket.connect = _guarded_socket_connect
 socket.socket.connect_ex = _guarded_socket_connect_ex
+socket.socket.sendto = _guarded_socket_sendto
 socket.getaddrinfo = _guarded_getaddrinfo
+socket.gethostbyname = _guarded_gethostbyname
+socket.gethostbyname_ex = _guarded_gethostbyname_ex
 
 try:
     import botocore.httpsession
