@@ -96,8 +96,8 @@ def validate_log(service_execution: ServiceExecution, parsed_message: dict, log:
 
 
 def parse_execution_logs(
-    service_execution: ServiceExecution, logs: list, statistics: dict
-) -> None:
+    service_execution: ServiceExecution, logs: list, statistics: dict, unfinished_end_time_ms: int = None
+) -> bool:
     """
     Parse all the execution logs for the same request id and update the ServiceExecution object.
 
@@ -105,7 +105,13 @@ def parse_execution_logs(
         service_execution (ServiceExecution): The service execution object to update.
         logs (list): The list of logs to parse.
         statistics (dict): The dictionary containing the statistics.
+        unfinished_end_time_ms (int): for the activity where a failed execution stopped, the end of the execution.
+            On a VM (and locally) the activities run in the process, so the activation that raised wrote its START
+            record and no END: it gets this end time, and a duration from its start to it. Without it, an
+            activation without END is an error (a truncated log).
 
+    Returns:
+        bool: True when the activation has its END record.
     """
 
     default_stats = statistics["default_statistics"]
@@ -148,7 +154,15 @@ def parse_execution_logs(
                 f"Could not parse message for activity: {service_execution.activity}. LogType unknown: {parsed_message['logType']}. LogMessage: {log['message']}"
             )
 
+    finished = service_execution.end_time is not None
+    if not finished and unfinished_end_time_ms is not None and service_execution.start_time is not None:
+        service_execution.end_time = du.convert_ms_to_datetime(unfinished_end_time_ms)
+        if service_execution.duration is None:
+            elapsed = service_execution.end_time - service_execution.start_time
+            service_execution.duration = elapsed.total_seconds() * 1000
+
     validate_service_execution(service_execution)
+    return finished
 
 
 def process_default_stats(
@@ -228,6 +242,8 @@ def find_log_type(message: str, stats_attributes: dict) -> str:
     return None
 
 
+# Fields every activation needs (columns NOT NULL), and those that the REPORT record of AWS Lambda gives
+REQUIRED_FIELDS = ("start_time", "end_time", "duration")
 LAMBDA_REQUIRED_FIELDS = ("start_time", "end_time", "duration", "billed_duration", "memory_size", "max_memory_used")
 
 
@@ -249,6 +265,13 @@ def validate_service_execution(service_execution: ServiceExecution):
     """
     if not service_execution.request_id:
         raise ValueError(f"ServiceExecution is missing request_id for: {describe_activation(service_execution)}")
+
+    for field_name in REQUIRED_FIELDS:
+        if getattr(service_execution, field_name) is None:
+            hint = " (no END record: a truncated log)" if field_name == "end_time" else ""
+            raise ValueError(
+                f"ServiceExecution is missing {field_name} for: {describe_activation(service_execution)}{hint}"
+            )
 
     if service_execution.provider_conf.provider.provider_tag == constants.AWS_LAMBDA:
         for field_name in LAMBDA_REQUIRED_FIELDS:

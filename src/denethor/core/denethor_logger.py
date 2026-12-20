@@ -1,4 +1,4 @@
-import os, sys, logging
+import os, sys, logging, time
 
 
 def get_logger(
@@ -18,11 +18,12 @@ def get_logger(
         # Log format
         # formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 
-        # Custom formatter, with the time in ISO 8601
+        # Custom formatter, with the time in ISO 8601 and in UTC (the "Z"), whatever the time zone of the machine
         formatter = logging.Formatter(
             "[%(levelname)s] %(asctime)s.%(msecs)03dZ %(message)s",
             datefmt="%Y-%m-%dT%H:%M:%S",
         )
+        formatter.converter = time.gmtime
 
         log_output_type = env_properties.get(provider).get("log.output_type")
 
@@ -58,11 +59,12 @@ def get_simple_logger(file_name: str, file_path: str) -> tuple[logging.Logger, s
     logger = logging.getLogger(file_name)
     logger.setLevel(logging.DEBUG)
 
-    # Log format
+    # Log format, with the time in UTC (the "Z")
     formatter = logging.Formatter(
         "[%(levelname)s] %(asctime)s.%(msecs)03dZ %(message)s",
         datefmt="%Y-%m-%dT%H:%M:%S",
     )
+    formatter.converter = time.gmtime
 
     # Log file
     log_file_path = os.path.join(file_path, file_name)

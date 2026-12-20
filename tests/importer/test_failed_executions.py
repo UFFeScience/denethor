@@ -139,3 +139,100 @@ def test_error_lines_are_matched_to_their_activation():
         {"logStreamName": "vm", "logLevel": "INFO", "message": "END RequestId: uuid_1"},
     ]
     assert dlu.error_messages_by_request(vm) == {"uuid_1": ["transfer failed"]}
+
+
+# ---- on a VM, the activation that raised has no END record
+
+VM_ERROR = "maf_database_creator: PermissionError: [Errno 13] Permission denied: '/nonexistent'"
+
+
+def _cut_after_second_start(log_file):
+    """Keep the first activation of a plain-text VM log whole and the second up to its START line (it raised)."""
+    lines = log_file.read_text("utf-8").splitlines(keepends=True)
+    starts = [i for i, line in enumerate(lines) if " START RequestId: " in line]
+    log_file.write_text("".join(lines[: starts[1] + 1]), "utf-8")
+    return lines[starts[1]].split("RequestId: ")[1].split()[0]
+
+
+def _ec2_metadata(folder):
+    path = next(folder.glob("wetag_*.json"))
+    return path, json.loads(path.read_text("utf-8"))
+
+
+@pytest.mark.pg
+def test_on_a_vm_the_activation_that_raised_is_recorded_with_the_end_of_the_execution(provdb, importer, logs):
+    folder = logs / "ec2"
+    (folder / f"log_{EC2_TAG}_maf_database_aggregator.log").unlink()  # never ran
+    unfinished = _cut_after_second_start(folder / f"log_{EC2_TAG}_maf_database_creator.log")
+    path, metadata = _ec2_metadata(folder)
+    metadata["errors"], metadata["failed_activity"] = [VM_ERROR], "maf_database_creator"
+    path.write_text(json.dumps(metadata, indent=4), "utf-8")
+
+    result = importer(provdb, path)
+    assert result.returncode == 0, result.stdout[-3000:] + result.stderr
+    assert query(provdb, "SELECT info FROM workflow_execution") == [(f"FAILED: {VM_ERROR}",)]
+    rows = query(provdb, """SELECT se.request_id, se.end_time = we.end_time, se.duration, se.error_message
+                            FROM service_execution se JOIN workflow_execution we USING (we_id)
+                            JOIN workflow_activity a USING (activity_id)
+                            WHERE a.activity_name = 'maf_database_creator' ORDER BY se.start_time""")
+    (complete, raised) = rows
+    # The complete activation of the same activity is imported as usual; the one that raised ends with the execution.
+    assert complete[1] is False and complete[3] is None
+    assert raised[0] == unfinished and raised[1] is True and raised[3] == VM_ERROR
+    assert 100 < raised[2] < 140  # from its START (22:03:29.978) to the end of the execution (22:03:30.098), in ms
+
+    before = fingerprint(provdb)
+    again = importer(provdb, path)
+    assert again.returncode == 0, again.stdout[-3000:] + again.stderr
+    assert fingerprint(provdb) == before and "warning:" not in again.stderr
+
+
+@pytest.mark.pg
+def test_a_completed_execution_with_an_activation_without_end_is_an_error(provdb, importer, logs):
+    folder = logs / "ec2"
+    unfinished = _cut_after_second_start(folder / f"log_{EC2_TAG}_maf_database_creator.log")
+    path, _ = _ec2_metadata(folder)
+    result = importer(provdb, path)
+    assert result.returncode == 1
+    assert (f"ServiceExecution is missing end_time for: request_id {unfinished} of activity maf_database_creator "
+            "(no END record: a truncated log)") in result.stdout + result.stderr
+
+
+@pytest.mark.pg
+def test_a_failed_execution_between_two_completed_ones_lets_the_three_be_imported(provdb, importer, logs):
+    """One run metadata file, three executions on a VM; the second failed in maf_database_creator."""
+    source = logs / "ec2"
+    _, base = _ec2_metadata(source)
+    folder = logs / "three"
+    folder.mkdir()
+    tags = [EC2_TAG, "wetag_1745013809115", "wetag_1745013809116"]
+    for tag in tags:
+        for log in source.glob(f"log_{EC2_TAG}_*.log"):
+            (folder / log.name.replace(EC2_TAG, tag)).write_text(log.read_text("utf-8"), "utf-8")
+    (folder / f"log_{tags[1]}_maf_database_aggregator.log").unlink()
+    _cut_after_second_start(folder / f"log_{tags[1]}_maf_database_creator.log")
+
+    def entry(errors):
+        return {"n_files": 2, "memory": 1024, "workflow_start_time_ms": base["workflow_start_time_ms"],
+                "workflow_end_time_ms": base["workflow_end_time_ms"], "workflow_runtime_data": base["runtime_data"],
+                "workflow_steps": base["workflow_steps"], "errors": errors,
+                **({"failed_activity": "maf_database_creator"} if errors else {})}
+
+    metadata = folder / "run_metadata_three.json"
+    metadata.write_text(json.dumps({
+        "env_properties": base["env_properties"],
+        "executions": {tags[0]: entry([]), tags[1]: entry([VM_ERROR]), tags[2]: entry([])},
+    }, indent=4), "utf-8")
+
+    result = importer(provdb, metadata)
+    assert result.returncode == 0, result.stdout[-3000:] + result.stderr
+    assert query(provdb, "SELECT execution_tag, info FROM workflow_execution ORDER BY 1") == [
+        (tags[0], None), (tags[1], f"FAILED: {VM_ERROR}"), (tags[2], None)]
+    by_execution = dict(query(provdb, """SELECT we.execution_tag, count(*) FROM service_execution
+                                         JOIN workflow_execution we USING (we_id) GROUP BY 1"""))
+    assert by_execution[tags[0]] == by_execution[tags[2]] == by_execution[tags[1]] + 1  # no aggregator in the 2nd
+
+    before = fingerprint(provdb)
+    again = importer(provdb, metadata)
+    assert again.returncode == 0, again.stdout[-3000:] + again.stderr
+    assert fingerprint(provdb) == before

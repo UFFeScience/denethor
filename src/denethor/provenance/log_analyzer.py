@@ -12,6 +12,8 @@ def extract_and_persist_log_data(
     memory: int,
     log_data: list,
     statistics_dict: dict,
+    unfinished_end_time_ms: int = None,
+    unfinished_error: str = None,
 ) -> tuple[int, int]:
     """
     Extracts the activations of one activity from its log events and records those that are not recorded yet.
@@ -28,6 +30,9 @@ def extract_and_persist_log_data(
         - memory (int): The memory size of the Lambda function.
         - log_data (list): The log events of the activity, in the CloudWatch layout.
         - statistics_dict (dict): Information about the statistics.
+        - unfinished_end_time_ms (int), unfinished_error (str): for the activity where a failed execution stopped,
+          the end of the execution and its error. An activation without its END record (on a VM, the one that
+          raised) is recorded with that end time and, when its log has no error line, that error.
 
     Raises:
         ValueError: If the activity, the configuration or a statistic is not found in the database.
@@ -75,10 +80,15 @@ def extract_and_persist_log_data(
             provider_conf=provider_conf,
         )
 
-        parser.parse_execution_logs(service_execution, logs, statistics_dict)
+        finished = parser.parse_execution_logs(service_execution, logs, statistics_dict, unfinished_end_time_ms)
 
         if errors_by_request.get(request_id):
             service_execution.error_message = "\n".join(errors_by_request[request_id])
+        elif not finished and unfinished_error:
+            service_execution.error_message = unfinished_error
+        if not finished:
+            print(f">>>> {activity_name} | RequestId: {request_id} has no END record: the execution failed in it. "
+                  "Recorded with the end of the execution as end_time.")
 
         if service_execution.memory_size and memory != service_execution.memory_size:
             raise ValueError(

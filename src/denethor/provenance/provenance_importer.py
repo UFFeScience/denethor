@@ -84,7 +84,10 @@ def import_provenance_from_aws(
 
     An execution recorded with ``errors`` (in the run metadata) is imported as well: ``workflow_execution.info``
     gets ``FAILED: <errors>``, and the logs are read up to ``failed_activity`` (see :func:`steps_to_import`). The
-    error lines of an activation in its logs go to ``service_execution.error_message``.
+    error lines of an activation in its logs go to ``service_execution.error_message``. In ``failed_activity``, an
+    activation without its END record (on a VM or locally the activities run in the process, so the one that raised
+    stops before END) is recorded with the end of the execution as end_time, the duration from its start to it, and
+    the error of the execution in error_message when its log has none.
 
     What is already recorded is kept as it is, so importing the same execution again writes nothing:
 
@@ -190,7 +193,10 @@ def import_provenance_from_aws(
             print(f">>> No logs of {activity_name}, where the execution failed: {error}")
             continue
 
-        # Extract and persist log data into the database
+        # Extract and persist log data into the database. In the step where a failed execution stopped, the
+        # activation that raised may have no END record (on a VM): it gets the end of the execution and its error.
+        unfinished = {} if required or not errors else {
+            "unfinished_end_time_ms": end_time_ms, "unfinished_error": "; ".join(str(e) for e in errors)}
         imported, present = lam.extract_and_persist_log_data(
             provider,
             workflow_execution,
@@ -198,6 +204,7 @@ def import_provenance_from_aws(
             memory,
             log_data,
             statistics_info,
+            **unfinished,
         )
         report.imported[activity_name] = report.imported.get(activity_name, 0) + imported
         report.present[activity_name] = report.present.get(activity_name, 0) + present
