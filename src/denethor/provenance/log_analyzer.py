@@ -1,6 +1,7 @@
 from denethor.core.model import *
 from denethor.core.service import *
 from denethor.core.repository import *
+from . import file_hashes
 from . import log_parser as parser
 from denethor.utils import log_utils as dlu
 
@@ -94,6 +95,9 @@ def extract_and_persist_log_data(
             raise ValueError(
                 f"Memory size in log mismatch for {activity_name} | RequestId: {request_id} | Expected: {memory} | Found: {service_execution.memory_size}"
             )
+
+        # The hash of each file: FileHash of the log or, in a log written before it, the manifest; none is an error
+        file_hashes.fill_from_manifest(service_execution.execution_files, parser.describe_activation(service_execution))
 
         print(
             f">>>> Saving Execution info of {activity_name} | RequestId: {request_id} to Database"

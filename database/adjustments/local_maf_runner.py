@@ -21,8 +21,9 @@ Outputs (by default in .tmp/local_runs/, ignored by git; use --out for another f
     machine.txt      identification of the machine and of the environment
 
 It is also used as a library (subtrees_of, aggregate, FULL_DATASET, SUBTREE_DIR, DATA_FORMAT) by
-03_generate_file_hash_code.py, in this folder, which regenerates the 240 mafdb files of the database
-from the input_list of each execution. When renaming or moving this file, update that import.
+03_generate_file_hash_code.py, in this folder, which with --regenerate-mafdb regenerates the 240 mafdb files of
+the database from the input_list of each execution and compares them with resources/data/mafdb_files. When renaming
+or moving this file, update that import.
 """
 import argparse
 import csv

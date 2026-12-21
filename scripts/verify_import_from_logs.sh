@@ -9,12 +9,14 @@
 #      (about 3.5 GB, removed at the end);
 #   2. creates the import database with the three scripts of database/maintenance/ and imports the eight folders;
 #   3. restores database/backup_29-06-2025/pg_dump_29_06_2025.backup into the dump database;
-#   4. copies the tables of the dump into the schema "dump" of the import database and compares.
+#   4. copies the tables of the dump and the manifest of the hashes (database/file_hashes.csv) into the schema
+#      "dump" of the import database and compares.
 #
 # It exits with 0 when every check gives its expected value: the same executions, activations, transfers,
-# statistics and files, with equal values (numbers within a relative 1e-9), apart from the two documented
-# differences (the 642,400 duplicated transfer rows of the dump and the estimated input transfer of
-# maf_database_creator on Lambda in groups 1 to 3). Configurations are compared by provider and memory only.
+# statistics and files, with equal values (numbers within a relative 1e-9), every imported file with the SHA-256
+# of database/file_hashes.csv, apart from the two documented differences (the 642,400 duplicated transfer rows of
+# the dump and the estimated input transfer of maf_database_creator on Lambda in groups 1 to 3). Configurations
+# are compared by provider and memory only.
 #
 # Needs the PostgreSQL 16 client tools (createdb, pg_restore, psql), a server of the same version or newer, and
 # the packages of requirements.txt. The connection follows the libpq variables (PGHOST, PGPORT, PGUSER,
@@ -41,7 +43,7 @@ while [ $# -gt 0 ]; do
         --dump-db) dump_db=$2; shift 2 ;;
         --reuse) reuse=yes; shift ;;
         --work-dir) work=$2; shift 2 ;;
-        -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -168,6 +170,8 @@ CREATE TABLE dump.execution_file (se_id integer, file_id integer, transfer_durat
     transfer_type text);
 CREATE TABLE dump.execution_statistics (se_id integer, statistics_id integer, value_float double precision,
     value_integer integer, value_string text);
+CREATE TABLE dump.file_hashes (file_name text, file_path text, sha256 text);
+\copy dump.file_hashes FROM 'database/file_hashes.csv' WITH (FORMAT csv, HEADER, DELIMITER ';')
 SQL
 copy_table() {
     local table=$1 columns=$2

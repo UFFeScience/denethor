@@ -1,5 +1,5 @@
 import os, boto3, timeit, logging
-from denethor.utils import utils as du
+from denethor.utils import file_utils as dfu, utils as du
 from denethor import constants as const
 
 s3 = boto3.client('s3')
@@ -43,15 +43,18 @@ def handle_consumed_files(request_id: str,
             total_download_duration_ms += duration_ms
         
         file_size = get_file_size(file_path_local_full)
+        # After the download: the hash is not part of the measured transfer
+        file_hash = dfu.sha256_of_file(file_path_local_full)
         total_files_size += file_size
         total_files_count += 1
         download_details.append({
             "file_name": file_name,
             "file_size": file_size,
+            "file_hash": file_hash,
             "download_duration_ms": duration_ms
         })
         
-        logger.info(f"FILE_TRANSFER RequestId: {request_id}\t TransferType: consumed\t Action: download_from_s3\t FileName: {file_name}\t Bucket: {s3_bucket}\t FilePath: {file_path_s3_full}\t FilePathLocal: {file_path_local}\t FileSize: {file_size} bytes\t TransferDuration: {duration_ms} ms")
+        logger.info(f"FILE_TRANSFER RequestId: {request_id}\t TransferType: consumed\t Action: download_from_s3\t FileName: {file_name}\t Bucket: {s3_bucket}\t FilePath: {file_path_s3_full}\t FilePathLocal: {file_path_local}\t FileSize: {file_size} bytes\t TransferDuration: {duration_ms} ms\t FileHash: {file_hash}")
     
     logger.info(f"CONSUMED_FILES_INFO RequestId: {request_id}\t FilesCount: {total_files_count} files\t FilesSize: {total_files_size} bytes\t TransferDuration: {total_download_duration_ms} ms\t ConsumedFiles: {file_list_flat}")
     
@@ -121,15 +124,18 @@ def handle_produced_files(request_id: str,
             total_upload_duration_ms += duration_ms
         
         file_size = get_file_size(file_path_local_full)
+        # After the upload: the hash is not part of the measured transfer
+        file_hash = dfu.sha256_of_file(file_path_local_full)
         total_files_size += file_size
         total_files_count += 1
         upload_details.append({
             "file_name": file_name,
             "file_size": file_size,
+            "file_hash": file_hash,
             "upload_duration_ms": duration_ms
         })
         
-        logger.info(f"FILE_TRANSFER RequestId: {request_id}\t TransferType: produced\t Action: upload_to_s3\t FileName: {file_name}\t Bucket: {s3_bucket}\t FilePath: {file_path_s3_full}\t FilePathLocal: {file_path_local_full}\t FileSize: {file_size} bytes\t TransferDuration: {duration_ms} ms")
+        logger.info(f"FILE_TRANSFER RequestId: {request_id}\t TransferType: produced\t Action: upload_to_s3\t FileName: {file_name}\t Bucket: {s3_bucket}\t FilePath: {file_path_s3_full}\t FilePathLocal: {file_path_local_full}\t FileSize: {file_size} bytes\t TransferDuration: {duration_ms} ms\t FileHash: {file_hash}")
 
     logger.info(f"PRODUCED_FILES_INFO RequestId: {request_id}\t FilesCount: {total_files_count} files\t FilesSize: {total_files_size} bytes\t TransferDuration: {total_upload_duration_ms} ms\t Provider: {provider}\t ProducedFiles: {file_list_flat}")
     

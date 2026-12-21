@@ -110,7 +110,7 @@ The bundled workflow builds phylogenetic trees from protein sequences and mines 
 | 3 | `maf_database_creator` | Compares subtrees from different trees, counting shared leaves, and writes a partial MAF database (subtree pair frequency matrix). | `for_each_input` |
 | 4 | `maf_database_aggregator` | Merges the partial MAF databases into the final one and reports the maximum MAF value. | `for_all_inputs` |
 
-**Input data:** `resources/data/full_dataset/` holds 201 FASTA files of protein sequences named after OrthoMCL ortholog groups (`ORTHOMCL1`, `ORTHOMCL256`, …), about 800 KB in total. Trees are written in Nexus format by default (Newick is also supported through `data_format` in `conf/env.properties`). The trees and subtrees produced from the 201 files are in `resources/data/tree_files/` and `resources/data/subtree_files/`.
+**Input data:** `resources/data/full_dataset/` holds 201 FASTA files of protein sequences named after OrthoMCL ortholog groups (`ORTHOMCL1`, `ORTHOMCL256`, …), about 800 KB in total. Trees are written in Nexus format by default (Newick is also supported through `data_format` in `conf/env.properties`). The trees and subtrees produced from the 201 files are in `resources/data/tree_files/` and `resources/data/subtree_files/`, and the 240 MAF databases of the published executions (`mafdb_<sha256>.json`) in `resources/data/mafdb_files/`. Git keeps the files of `resources/data/` byte for byte (`.gitattributes`): their SHA-256 is in the database and in `database/file_hashes.csv`.
 
 ## Repository structure
 
@@ -124,6 +124,7 @@ denethor/
 │   │   ├── full_dataset/        # 201 protein FASTA files (workflow input)
 │   │   ├── tree_files/          # Trees built from the 201 files
 │   │   ├── subtree_files/       # Subtrees extracted from those trees
+│   │   ├── mafdb_files/         # The 240 MAF databases of the published executions
 │   │   └── instance_files/      # Scheduling instances generated from the recorded executions
 │   ├── libs/                    # ClustalW 2.1 binaries (Linux x86-64 and Windows), with origin and license
 │   └── logs/                    # Execution logs and run metadata (aws_lambda, aws_ec2, local)
@@ -362,6 +363,8 @@ aws s3api create-bucket --bucket your-denethor-bucket --region sa-east-1 \
 aws s3 cp resources/data/full_dataset s3://your-denethor-bucket/data/full_dataset --recursive
 ```
 
+Send the bytes of the repository, as `git` checks them out (LF line endings): each transfer record carries the SHA-256 of the file, and the import refuses a file already recorded with another hash. A copy with other line endings (the published Lambda executions read one with CRLF) has another hash, so its executions are not imported into a database that has the published files.
+
 ### 3. Create the IAM role
 
 ```bash
@@ -471,6 +474,8 @@ REPORT RequestId: uuid_764d…	 Duration: 124.46 ms	 Billed Duration: 124 ms	 �
 
 The records shared by all activities (`START`, `END`, `FILE_TRANSFER`, `CONSUMED_FILES_INFO`, `PRODUCED_FILES_INFO`) are written by the instrumentation library and parsed by fixed rules. The fields of `REPORT` come from the `statistics` section of `conf/workflow_spec.json`, and the activity-specific records, such as `TREE_CONSTRUCTOR` or `MAF_DATABASE_AGGREGATOR`, from the `statistics` list of each activity. To capture a new metric, log it from the handler and declare it there.
 
+Since release 1.1, each `FILE_TRANSFER` record ends with `FileHash: <sha256>`, the SHA-256 of the bytes of the file, which the instrumentation library computes after the transfer, outside the measured `TransferDuration`, on Lambda, on EC2 and locally.
+
 For Lambda, the importer reads the CloudWatch log group `/aws/lambda/<activity>_<memory>`, restricted to the execution's time window. For EC2, it reads the log files already retrieved from the instance.
 
 ### 1. Create the database
@@ -497,6 +502,8 @@ Each argument is a run metadata file or a folder; a folder imports every run met
 For each execution, the importer registers the providers, configurations, workflow, activities and statistics it does not find, then the workflow execution, and then, for every active step, retrieves and parses the logs and stores the activations with their files, transfers and statistics. Each row is looked up by its natural key: the execution by `execution_tag`, an activation by its request id within the execution, a configuration by provider and memory size, the provider by tag, the workflow, activities and statistics by name. What is found is kept as it is, so importing a run again writes nothing, and importing a metadata file that has gained executions adds only the new ones. Each activation is written in one transaction with its transfers and statistics: if an import stops, what was committed stays, and running the same command again imports what is missing. The output ends with the activations imported and already recorded for each execution. An activation that is already recorded is not completed: one written in part by an earlier release (whose importer committed row by row and could stop between the activation and its transfers) stays as it is. The import warns about it on the error output, by execution, when the `consumed_files_count + produced_files_count` of an activation already recorded differs from its rows of `execution_file`, and ends with code 0; to import such an execution again, delete it with `CALL delete_execution_data('wetag_…')` and run the import again.
 
 A failed execution is imported too: its `workflow_execution.info` gets `FAILED: <activity>: <ErrorType>: <message>`. The activations of the activities before the failed one are imported as usual, those of the failed activity are imported if its log exists, and the activities after it are not imported, so their logs are not needed. The error lines found in the logs (a Lambda "Task timed out" line, an `[ERROR]` line) go to `service_execution.error_message` of the activation. On a VM, the activities run in the process of the run script (as in local runs, which are not imported), so the activation that raised has its START record and no END: in the failed activity, it is recorded with the end of the execution as `end_time`, its duration counted from its START, and the error of the run metadata file in `error_message` (when its log has no error line); the complete activations of the same activity are imported as usual. The failed execution ends imported and the import goes on to the next executions of the file. Anywhere else, an activation without END is an error (a truncated log): in a completed execution, in an activity before the failed one, or in a failed execution whose `failed_activity` is not recorded. So is an activation without END whose START comes after the end of the execution. Such an error stops the import of the file at that execution. A completed execution still needs every log. The run metadata file has optional keys for this: `run_details.seed` (the seed of a `random:N` draw) and, per execution, `errors` (a list of strings) and `failed_activity`. The rest of its format is unchanged.
+
+Every file is recorded with its SHA-256 (`file.file_hash_code`, `NOT NULL`). It is the `FileHash` of the transfer record; the logs written before release 1.1 have none, and for them it comes from `database/file_hashes.csv`, the manifest of the 1,437 files of the published executions (the values of adjustment 03), looked up by file name and path. A file already recorded with the same name, bucket and path is reused when its hash is the same. The import refuses the activation, writing nothing of it, and ends with code 1, when a transfer has no `FileHash` and its file is not in the manifest, and when a file is already recorded with another hash; the message gives the file and, in the second case, both hashes.
 
 The run scripts can also import each execution right after it, with `--import` ([6. Run the workflow](#6-run-the-workflow)).
 
@@ -530,7 +537,7 @@ erDiagram
 | `workflow`, `workflow_activity` | Workflow definition |
 | `workflow_execution` | One row per execution tag: start/end time, duration, input list, runtime data |
 | `service_execution` | One row per invocation: request ID, duration, billed and init duration, memory, consumed/produced file counts, sizes and transfer times |
-| `file`, `execution_file` | Files (with their SHA-256 in the published database) and each consumed or produced transfer |
+| `file`, `execution_file` | Files, each with its SHA-256, and each consumed or produced transfer |
 | `statistics`, `execution_statistics` | Custom statistics and their values |
 | `vm_configurations`, `bucket_ranges` | VM types (slowdown, cost, storage, bandwidth) and S3 pricing tiers |
 

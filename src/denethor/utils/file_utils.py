@@ -1,4 +1,14 @@
-import os, re, random
+import hashlib, os, re, random
+
+
+def sha256_of_file(path: str) -> str:
+    """Hexadecimal SHA-256 of the bytes of a file, read in blocks (the FileHash of the FILE_TRANSFER records)."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
 
 # File cleanup #
 def remove_files(dir_path: str) -> None:

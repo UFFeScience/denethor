@@ -2,6 +2,7 @@ import re
 from collections import Counter
 from denethor import constants
 from denethor.utils import utils as du
+from denethor.utils.workflow_spec import FILE_HASH
 from denethor.core.model import *
 
 
@@ -119,6 +120,11 @@ def parse_execution_logs(
     default_sep = statistics["default_separator"]
 
     stats = default_stats | custom_stats
+    # A run metadata file written before FileHash existed does not list it among the FILE_TRANSFER fields: the hash
+    # of a log that has one is read all the same
+    transfer_fields = stats.get("FILE_TRANSFER")
+    if transfer_fields is not None and all(f["searchKey"] != FILE_HASH["searchKey"] for f in transfer_fields):
+        stats = {**stats, "FILE_TRANSFER": transfer_fields + [FILE_HASH]}
 
     # Records still waiting for the copy written by the other handler, by (emitter, record)
     unpaired = Counter()

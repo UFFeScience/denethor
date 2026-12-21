@@ -5,7 +5,8 @@
 --   activation           request_id (with its execution, activity, provider and memory size compared as columns)
 --   transfer             request_id + file name, bucket and path + transfer type
 --   statistic            request_id + statistic name
---   file                 name, bucket and path
+--   file                 name, bucket and path (the hash: against the manifest database/file_hashes.csv, by name
+--                        and path, because the dump has no hash)
 --   configuration        provider + memory size (timeout, vCPU and storage are not compared)
 --
 -- Numbers are compared with a relative tolerance of 1e-9; everything else must be equal. Two differences are
@@ -280,7 +281,11 @@ INSERT INTO verify.checks VALUES
  (53, 'provider_configuration', 'configurations used in the import (provider + memory) absent from the dump', 0,
       (SELECT count(*) FROM (SELECT DISTINCT provider_tag, memory_mb FROM verify.import_se) i
         WHERE NOT EXISTS (SELECT 1 FROM dump.provider_configuration c JOIN dump.provider p USING (provider_id)
-                          WHERE p.provider_tag = i.provider_tag AND c.memory_mb = i.memory_mb)));
+                          WHERE p.provider_tag = i.provider_tag AND c.memory_mb = i.memory_mb))),
+ (54, 'file', 'files without a hash or with a hash other than the manifest (database/file_hashes.csv)', 0,
+      (SELECT count(*) FROM public.file i LEFT JOIN dump.file_hashes h
+          ON h.file_name = i.file_name AND h.file_path IS NOT DISTINCT FROM i.file_path
+        WHERE i.file_hash_code IS NULL OR h.sha256 IS DISTINCT FROM i.file_hash_code));
 
 -- ---- report ----------------------------------------------------------------------------------------------------
 \echo

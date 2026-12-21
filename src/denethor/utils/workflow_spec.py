@@ -23,6 +23,8 @@ import json
 from typing import NamedTuple, Optional
 
 REQUEST_ID = {"searchKey": "RequestId", "fieldName": "request_id", "dataType": "string"}
+# The SHA-256 of the file in FILE_TRANSFER, written since release 1.1 (the logs before it have none)
+FILE_HASH = {"searchKey": "FileHash", "fieldName": "file_hash_code", "dataType": "string"}
 
 # Log records written by the instrumentation library and by the provider. They are the same for every workflow,
 # so they are not part of the specification. The fields of REPORT come from the "statistics" section.
@@ -41,6 +43,7 @@ PROTOCOL_STATISTICS = {
         {"searchKey": "FileSize", "fieldName": "file_size", "dataType": "integer"},
         {"searchKey": "TransferType", "fieldName": "transfer_type", "dataType": "string"},
         {"searchKey": "TransferDuration", "fieldName": "transfer_duration", "dataType": "float"},
+        FILE_HASH,
     ],
     "CONSUMED_FILES_INFO": [
         REQUEST_ID,

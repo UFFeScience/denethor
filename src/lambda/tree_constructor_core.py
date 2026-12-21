@@ -8,7 +8,7 @@
 # 
 # IMPORTS AND BASE DIRECTORY
 #
-import os, timeit
+import os, shutil, timeit
 from Bio.Align.Applications import ClustalwCommandline
 from Bio import AlignIO, Phylo, SeqIO
 from Bio.Phylo.TreeConstruction import DistanceCalculator, DistanceTreeConstructor
@@ -115,9 +115,10 @@ def tree_constructor(input_files: list, input_path: str, tmp_path: str, output_p
         # Runs ClustalW with the parameters of the ClustalwCommandline object and returns the output as a tuple of strings.
         clustalw_cline()
 
-        # Move the .dnd output file (written next to the input file) to the results directory
+        # Move the .dnd output file (written next to the input file) to the results directory; shutil.move also
+        # works when tmp_path is on another file system than the input files (os.rename does not)
         path_curr_dnd = f'{fasta_file}.dnd'
-        os.rename(path_curr_dnd, dnd_file)
+        shutil.move(path_curr_dnd, dnd_file)
 
         # Open the alignment file
         with open(aln_file, 'r') as handle:

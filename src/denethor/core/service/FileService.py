@@ -37,8 +37,9 @@ class FileService:
         """
         Handles the batch creation or retrieval of files.
 
-        A file is looked up by name, bucket and path. The new rows are flushed, not committed: the caller ends the
-        transaction.
+        A file is looked up by name, bucket and path. A file already recorded keeps its row; if its hash differs from
+        the one given, ``ValueError`` is raised and nothing is written or updated. The new rows are flushed, not
+        committed: the caller ends the transaction.
 
         Args:
             files (list[File]): A list of File objects.
@@ -46,10 +47,14 @@ class FileService:
         Returns:
             dict: A mapping of (file_name, file_bucket, file_path) to File objects from the database.
         """
-        # Extract unique files using tuples as keys
-        unique_files = {
-            (file.file_name, file.file_bucket, file.file_path): file for file in files
-        }
+        # Extract unique files using tuples as keys; one file with two hashes is an error
+        unique_files = {}
+        for file in files:
+            key = (file.file_name, file.file_bucket, file.file_path)
+            if key in unique_files and unique_files[key].file_hash_code != file.file_hash_code:
+                raise ValueError(f"file {file.file_name} (bucket {file.file_bucket}, path {file.file_path}) has two "
+                                 f"hashes: {unique_files[key].file_hash_code} and {file.file_hash_code}")
+            unique_files[key] = file
 
         # Build a list of tuples for correlated filtering
         file_filters = list(unique_files.keys())
@@ -70,6 +75,15 @@ class FileService:
             (file.file_name, file.file_bucket, file.file_path): file
             for file in existing_files
         }
+
+        # A file already recorded with another hash: an error, before anything is written
+        for key, file in unique_files.items():
+            recorded = existing_files_map.get(key)
+            if recorded is not None and recorded.file_hash_code != file.file_hash_code:
+                raise ValueError(
+                    f"file {file.file_name} (bucket {file.file_bucket}, path {file.file_path}) is recorded with "
+                    f"file_hash_code {recorded.file_hash_code}, and the log (or the manifest, for a log without "
+                    f"FileHash) gives {file.file_hash_code}: nothing was written or updated")
 
         # Insert new files in batch
         new_files = [

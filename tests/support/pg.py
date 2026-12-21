@@ -72,16 +72,23 @@ class ScratchServer:
 
     def new_database(self) -> str:
         """Create a database with the provenance schema (empty) and return its DSN."""
-        self._counter += 1
-        name = f"dnt_{self._counter:04d}"
-        self._admin(f'CREATE DATABASE "{name}" TEMPLATE "{TEMPLATE}"')
-        return self.dsn(name)
+        return self._create_database(TEMPLATE)
+
+    def new_empty_database(self) -> str:
+        """Create a database without any table (for ``pg_restore``) and return its DSN."""
+        return self._create_database("template0")
 
     def drop_database(self, dsn: str) -> None:
         name = dict(part.split("=", 1) for part in dsn.split())["dbname"]
         self._admin(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
     # ---- internals ---------------------------------------------------------------------------------------------
+    def _create_database(self, template: str) -> str:
+        self._counter += 1
+        name = f"dnt_{self._counter:04d}"
+        self._admin(f'CREATE DATABASE "{name}" TEMPLATE "{template}"')
+        return self.dsn(name)
+
     def _create_template(self) -> None:
         import psycopg2
 

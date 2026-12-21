@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Gera o diagrama TikZ do esquema relacional do banco de proveniencia do Denethor.
+"""Generates the TikZ diagram of the relational schema of the Denethor provenance database.
 
-Uso:
-    python3 generate_schema_tikz.py SCHEMA_SQL [-o SAIDA.tex]
-    python3 generate_schema_tikz.py SCHEMA_SQL --check ARQUIVO.tex
+Usage:
+    python3 generate_schema_tikz.py SCHEMA_SQL [-o OUTPUT.tex]
+    python3 generate_schema_tikz.py SCHEMA_SQL --check FILE.tex
 
-As tabelas, as colunas (na ordem do banco), os tipos, as chaves primarias e as chaves estrangeiras
-vem do schema.sql (pg_dump --schema-only); nada disso e digitado a mao. O que fica neste script e o
-layout: a posicao de cada tabela e a rota de cada ligacao, tiradas de denethor_model_v4.xml (a figura
-fig:schema da tese, em draw.io). Os eixos do desenho estao em "pixels do draw.io"; S converte para cm.
+The tables, the columns (in the order of the database), the types, the primary keys and the foreign keys
+come from schema.sql (pg_dump --schema-only); none of them is typed by hand. The layout is fixed in this
+script: the position of each table and the route of each link. Its coordinates are in layout pixels; S
+converts them to cm.
 
-Sem dependencias fora da biblioteca padrao (Python 3.10).
+No dependencies outside the standard library (Python 3.10).
 """
 import argparse
 import re
@@ -18,12 +18,12 @@ import sys
 from pathlib import Path
 
 # --------------------------------------------------------------------------------------------------
-# 1. Leitura do schema.sql
+# 1. Reading schema.sql
 # --------------------------------------------------------------------------------------------------
 
 
 def split_top(text, sep=","):
-    """Divide `text` por `sep` fora de parenteses e fora de CASE ... END."""
+    """Split `text` at `sep`, outside parentheses and outside CASE ... END."""
     parts, depth, case, cur = [], 0, 0, []
     for tok in re.split(r"(\(|\)|\bCASE\b|\bEND\b|" + re.escape(sep) + ")", text):
         if tok == "(":
@@ -60,7 +60,7 @@ def abbreviate_type(sql_type):
 
 
 def parse_schema(sql):
-    tables = {}  # nome -> {"cols": [(nome, tipo_abreviado)], "pk": [...], "uq": [...]}
+    tables = {}  # name -> {"cols": [(name, abbreviated type)], "pk": [...], "uq": [...]}
     for m in re.finditer(r"CREATE TABLE public\.(\w+) \((.*?)\n\);", sql, re.S):
         name, body = m.group(1), m.group(2)
         cols = []
@@ -72,10 +72,10 @@ def parse_schema(sql):
             line = re.sub(r"\s+NOT NULL$", "", line)
             cm = re.fullmatch(r"(\w+) (.+)", line)
             if not cm:
-                raise ValueError(f"coluna nao reconhecida em {name}: {line!r}")
+                raise ValueError(f"column not recognized in {name}: {line!r}")
             cols.append((cm.group(1), abbreviate_type(cm.group(2))))
         tables[name] = {"cols": cols, "pk": [], "uq": []}
-    fks = []  # (filha, col_filha, pai, col_pai)
+    fks = []  # (child, child column, parent, parent column)
     for m in re.finditer(r"ALTER TABLE ONLY public\.(\w+)\s+ADD CONSTRAINT (\w+) (.*?);", sql, re.S):
         tbl, _cname, rest = m.groups()
         rest = " ".join(rest.split())
@@ -89,37 +89,37 @@ def parse_schema(sql):
         elif fk:
             fks.append((tbl, fk.group(1), fk.group(2), fk.group(3)))
         else:
-            raise ValueError(f"restricao nao reconhecida em {tbl}: {rest!r}")
+            raise ValueError(f"constraint not recognized in {tbl}: {rest!r}")
     views = {}
     for m in re.finditer(r"CREATE VIEW public\.(\w+) AS\n(.*?);\n", sql, re.S):
         views[m.group(1)] = m.group(2)
     return tables, fks, views
 
 
-# Colunas de visao cuja expressao nao e uma referencia simples a coluna nem um agregado trivial. O tipo
-# de cada uma foi lido na expressao do CREATE VIEW (CASE com ramos varchar/text, concatenacoes em text).
+# View columns whose expression is neither a plain column reference nor a trivial aggregate. The type of
+# each one was read in the expression of the CREATE VIEW (CASE with varchar/text branches, text concatenation).
 VIEW_EXPR_TYPES = {
     ("vw_file", "file_display_name"): "varchar",  # CASE ... ::character varying / file_name varchar
     ("vw_function_catalog", "function_name"): "varchar",  # CASE ... ::character varying / activity_name varchar
     ("vw_function_catalog", "handler"): "text",  # (activity_name)::text || '.handler'::text
     ("vw_function_catalog", "log_group"): "text",  # CASE ... text / NULL::text
-    ("vw_function_catalog", "invocation"): "text",  # CASE ... literais ::text
+    ("vw_function_catalog", "invocation"): "text",  # CASE ... literals ::text
 }
 
 SQL_KEYWORDS = {"ON", "JOIN", "LEFT", "RIGHT", "INNER", "WHERE", "GROUP", "ORDER", "UNION", "USING", "AS"}
 
 
 def view_columns(vname, views, tables, cache):
-    """Colunas (nome, tipo) de uma visao, na ordem do SELECT (o primeiro SELECT, se houver UNION)."""
+    """Columns (name, type) of a view, in the order of the SELECT (the first SELECT, if there is a UNION)."""
     if vname in cache:
         return cache[vname]
     body = views[vname]
     first = re.split(r"\nUNION\n", body)[0]
     sel = re.match(r"\s*SELECT\s+(DISTINCT\s+)?(.*?)\n\s*FROM\b", first, re.S)
     if not sel:
-        raise ValueError(f"SELECT nao reconhecido em {vname}")
+        raise ValueError(f"SELECT not recognized in {vname}")
     items = split_top(sel.group(2))
-    # apelidos de tabela/visao no FROM/JOIN: "public.tabela apelido"
+    # aliases of tables and views in FROM/JOIN: "public.table alias"
     aliases = {}
     for am in re.finditer(r"public\.(\w+)\s+(\w+)", first):
         if am.group(2) not in SQL_KEYWORDS:
@@ -136,7 +136,7 @@ def view_columns(vname, views, tables, cache):
 
 
 def source_type(ref, default_alias_tables, aliases, views, tables, cache):
-    """Tipo de 'alias.coluna' ou 'coluna' (com uma unica tabela no FROM)."""
+    """Type of 'alias.column' or 'column' (with a single table in the FROM)."""
     if "." in ref:
         al, col = ref.split(".")
         src = aliases[al]
@@ -151,7 +151,7 @@ def source_type(ref, default_alias_tables, aliases, views, tables, cache):
         for c, t in view_columns(src, views, tables, cache):
             if c == col:
                 return t
-    raise ValueError(f"coluna {ref} nao encontrada em {src}")
+    raise ValueError(f"column {ref} not found in {src}")
 
 
 def resolve_type(vname, name, expr, aliases, views, tables, cache):
@@ -173,22 +173,22 @@ def resolve_type(vname, name, expr, aliases, views, tables, cache):
         return "int"
     if re.fullmatch(r"'[^']*'::text", expr):
         return "text"
-    raise ValueError(f"tipo da coluna {vname}.{name} nao resolvido: {expr!r} (inclua em VIEW_EXPR_TYPES)")
+    raise ValueError(f"type of the column {vname}.{name} not resolved: {expr!r} (add it to VIEW_EXPR_TYPES)")
 
 
 # --------------------------------------------------------------------------------------------------
-# 2. Layout (tirado de denethor_model_v4.xml; unidades em pixels do draw.io)
+# 2. Layout (fixed in this script; units in layout pixels)
 # --------------------------------------------------------------------------------------------------
 
-S = 0.0165  # cm por pixel do draw.io
-HEADER_H, ROW_H = 40, 26  # alturas do cabecalho e da linha, como na figura da tese
-FONT_PT = 6.4  # corpo (colunas, tipos)
-HEAD_PT = 7.4  # nomes das tabelas
+S = 0.0165  # cm per layout pixel
+HEADER_H, ROW_H = 40, 26  # heights of the header and of a row
+FONT_PT = 6.4  # body (columns, types)
+HEAD_PT = 7.4  # table names
 PX_PER_PT = 0.03528 / S  # 1 pt = 0.03528 cm
 
-# Tabelas na figura da tese (nome na figura -> nome no banco) e posicao nela.
-# (coluna do layout, deslocamento x dentro da coluna, y)  -- x, y do XML.
-THESIS_TABLES = {
+# Tables of the main part of the drawing: name in the database -> (name in the model, layout column, x offset
+# within the column, y).
+MAIN_TABLES = {
     "provider": ("Provider", "c1", 0, 916),
     "workflow": ("Workflow", "c2", 0, 337),
     "workflow_activity": ("Activity", "c2", 25, 148),
@@ -200,28 +200,29 @@ THESIS_TABLES = {
     "file": ("File", "c5", 0, 687),
     "statistics": ("Statistics", "c5", 0, 490),
 }
-# Visoes com asterisco na figura (nome na figura -> visao do banco).
-THESIS_VIEWS = {
+# Views drawn with their columns, with an asterisk after the name in the model: same layout as MAIN_TABLES.
+MAIN_VIEWS = {
     "vw_function_catalog": ("FunctionCatalog*", "c1", 0, 360),
     "vw_task": ("Task*", "c5", 0, 148),
     "vw_service_execution_task": ("ExecutionTask*", "c4", 0, 240),
     "vw_file_type": ("FileType*", "c4", 0, 916),
 }
-# Fora da figura da tese: tabelas do banco final, em grupo a parte, embaixo.
+# Tables of the final database drawn in a separate group, below the main part.
 OUTSIDE_Y = 1115
-OUTSIDE_TABLES = {  # tabela -> (coluna do layout, deslocamento x)
+OUTSIDE_TABLES = {  # table -> (layout column, x offset)
     "vm_configurations": ("c1", 0),
     "bucket_ranges": ("c2", 0),
     "file_metrics": ("c3", 0),
     "file_original_values": ("c5", 0),
 }
-GAP_12, GAP_23, GAP_34, GAP_45 = 110, 80, 95, 105  # espacos entre colunas (a figura: 120, 65, 70, 110)
-COL4_SHIFT = 50  # ExecutionStatistics e ExecutionFile ficam 50 px a direita de ExecutionTask e FileType
-COL2_SHIFT = 25  # Activity e ProviderConfiguration, 25 px a direita de Workflow e WorkflowExecution
+GAP_12, GAP_23, GAP_34, GAP_45 = 110, 80, 95, 105  # gaps between the layout columns
+COL4_SHIFT = 50  # ExecutionStatistics and ExecutionFile sit 50 px to the right of ExecutionTask and FileType
+COL2_SHIFT = 25  # Activity and ProviderConfiguration, 25 px to the right of Workflow and WorkflowExecution
 
-# Rotas das chaves estrangeiras: (filha, coluna) -> (pai, coluna_pai, lado_pai, lado_filha, canais)
-# lado: L/R = sai pela esquerda/direita da linha; T/B = pelo topo/base.  canal: (ancora, deslocamento)
-# em px; a ancora e uma borda de coluna (L1..L5, R1..R5). Rota H-V-H: um canal; reta: nenhum.
+# Routes of the foreign keys: (child, column) -> (parent, parent column, parent side, child side, channels)
+# side: L/R = leaves the row on the left/right; T/B = through the top/bottom.  channel: (anchor, offset) in
+# px; the anchor is an edge of a layout column (L1..L5, R1..R5). An H-V-H route has one channel; a straight one,
+# none.
 FK_ROUTES = {
     ("execution_file", "se_id"): ("service_execution", "se_id", "R", "L", [("R3", 40)]),
     ("execution_file", "file_id"): ("file", "file_id", "L", "R", [("L5", -55)]),
@@ -235,8 +236,8 @@ FK_ROUTES = {
     ("provider_configuration", "provider_id"): ("provider", "provider_id", "R", "L", [("R1", 70)]),
     ("file_original_values", "file_id"): ("file", "file_id", "B", "T", [("X5", 40)]),
 }
-# Ligacoes que a figura da tese desenha para as visoes (derivacao logica, nao sao restricoes do banco):
-# (visao, coluna) <- (tabela_ou_visao, coluna)
+# Links drawn for the views (logical derivation, not constraints of the database):
+# (view, column) <- (table or view, column, ...)
 VIEW_LINKS = [
     (("vw_task", "activity_id"), ("workflow_activity", "activity_id", "R", "L", [("L5", -90)])),
     (("vw_service_execution_task", "task_id"), ("vw_task", "task_id", "L", "R", [("L5", -60)])),
@@ -247,18 +248,22 @@ VIEW_LINKS = [
     (("vw_file_type", "se_id"), ("service_execution", "se_id", "R", "L", [("R3", 25)])),
     (("vw_file_type", "file_id"), ("file", "file_id", "L", "R", [("L5", -55)])),
 ]
-# Visoes do banco que nao estao na figura da tese: so os nomes, numa caixa.
+# Views of the database listed by name only, in a box.
 VIEWS_NAMES_ONLY = ["vw_service_execution_files_agg", "vw_file", "vw_execution_file_detail"]
 
 # --------------------------------------------------------------------------------------------------
-# 3. Medida do texto (Helvetica, largura por caractere em 1/1000 de em)
+# 3. Text width (Helvetica, width of each character in 1/1000 em)
 # --------------------------------------------------------------------------------------------------
 _W = {c: 556 for c in "0123456789"}
 _W.update(dict(zip("abcdefghijklmnopqrstuvwxyz", [
     556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556,
     500, 722, 500, 500, 500])))
 _W.update({"_": 556, " ": 278, "(": 333, ")": 333, ",": 278, ".": 278, "*": 389, "-": 333})
-_WB = 1.07  # o negrito do cabecalho e ~7% mais largo
+_WB = 1.07  # the bold of the header is about 7% wider
+
+
+# Header of the box of the views listed by name only (the check skips it)
+VIEWS_BOX_HEAD = "Other views"
 
 
 def text_px(text, pt, bold=False):
@@ -267,7 +272,7 @@ def text_px(text, pt, bold=False):
 
 
 # --------------------------------------------------------------------------------------------------
-# 4. Geracao do TikZ
+# 4. TikZ generation
 # --------------------------------------------------------------------------------------------------
 
 
@@ -295,7 +300,7 @@ class Box:
 
 
 def key_width(marks):
-    """Largura (px) da coluna das marcas PK/FK; sem marcas, so uma margem."""
+    """Width (px) of the column of the PK/FK marks; without marks, only a margin."""
     if not any(marks.values()):
         return 6
     return 36 if any(" " in m for m in marks.values()) else 23
@@ -304,7 +309,7 @@ def key_width(marks):
 def need_width(name, cols, marks, kind):
     key_w = key_width(marks)
     body = max(text_px(c, FONT_PT) + 0 for c, _ in cols)
-    # largura da coluna de nome + espaco + tipo mais largo
+    # width of the name column + space + widest type
     name_w = max(text_px(c, FONT_PT) for c, _ in cols)
     type_w = max(text_px(t, FONT_PT) for _, t in cols)
     w = 8 + key_w + name_w + 14 + type_w + 8
@@ -312,7 +317,7 @@ def need_width(name, cols, marks, kind):
 
 
 def tblbox(b, pt, header=HEADER_H):
-    """TikZ de uma tabela: fundo do cabecalho, faixas alternadas, contorno e linha do cabecalho."""
+    """TikZ of a table: header background, alternating stripes, outline and header line."""
     x0, y0, x1, y1 = b.x, b.y, b.x + b.w, b.y + (header + ROW_H * len(b.cols))
     hfill = "hdrview" if b.kind == "view" else "hdrtbl"
     lines = ["\\begin{scope}", f"  \\clip[rounded corners=2pt] {pt(x0, y0)} rectangle {pt(x1, y1)};",
@@ -328,7 +333,7 @@ def tblbox(b, pt, header=HEADER_H):
 
 
 def decoration(p, out, kind, style, pt):
-    """Pe de galinha (muitos) ou barra (um) na ponta p, saindo na direcao `out` (px, y para baixo)."""
+    """Crow's foot (many) or bar (one) at the end p, pointing in the direction `out` (px, y downwards)."""
     ox, oy = out
     qx, qy = oy, ox  # perpendicular
     if kind == "many":
@@ -345,16 +350,16 @@ def build(tables, fks, views):
     marks = {t: {c: mark_of(t, c, tables, fks) for c, _ in tables[t]["cols"]} for t in tables}
     marks.update({v: {c: "" for c, _ in vcols[v]} for v in views})
 
-    # ---- larguras: uma por coluna do layout (a maior entre as tabelas da coluna)
+    # ---- widths: one per layout column (the largest among its tables)
     col_members = {"c1": [], "c2": [], "c3": [], "c4": [], "c5": []}
-    for t, (_f, c, _dx, _y) in {**THESIS_TABLES, **THESIS_VIEWS}.items():
+    for t, (_f, c, _dx, _y) in {**MAIN_TABLES, **MAIN_VIEWS}.items():
         col_members[c].append(t)
 
     def cols_of(t):
         return tables[t]["cols"] if t in tables else vcols[t]
 
     cw = {c: max(need_width(t, cols_of(t), marks[t], "")[0] for t in ms) for c, ms in col_members.items()}
-    # larguras das tabelas de fora, por coluna do layout
+    # widths of the tables of the group below, by layout column
     for t, (c, _dx) in OUTSIDE_TABLES.items():
         cw[c] = max(cw[c], need_width(t, cols_of(t), marks[t], "")[0])
     L1 = 120
@@ -372,9 +377,9 @@ def build(tables, fks, views):
                "R5": R5, "X5": L5}
 
     boxes = {}
-    for t, (_f, c, dx, y) in THESIS_TABLES.items():
+    for t, (_f, c, dx, y) in MAIN_TABLES.items():
         boxes[t] = Box(t, "table", cols_of(t), colx[c] + dx, y, cw[c], marks[t])
-    for t, (_f, c, dx, y) in THESIS_VIEWS.items():
+    for t, (_f, c, dx, y) in MAIN_VIEWS.items():
         boxes[t] = Box(t, "view", cols_of(t), colx[c] + dx, y, cw[c], marks[t])
     for t, (c, dx) in OUTSIDE_TABLES.items():
         boxes[t] = Box(t, "outside", cols_of(t), colx[c] + dx, OUTSIDE_Y, cw[c], marks[t])
@@ -391,7 +396,7 @@ def build(tables, fks, views):
     def pt(px, py):
         return f"({X(px)},{Y(py)})"
 
-    # ---- tabelas
+    # ---- tables
     for name, b in boxes.items():
         head = {"table": "thead", "view": "vhead", "outside": "thead"}[b.kind]
         P(f"% --- {name} ({b.kind}, {len(b.cols)} columns)")
@@ -406,12 +411,12 @@ def build(tables, fks, views):
             P(f"\\node[ctype] at {pt(b.x + b.w - 8, yy)} {{{esc(ty)}}};")
             if b.marks[c]:
                 P(f"\\node[ckey] at {pt(keyx, yy)} {{{b.marks[c]}}};")
-    # ---- ligacoes
+    # ---- links
     def anchor_xy(tbl, col, side, shift=0.0):
         b = boxes[tbl]
         if side in "LR":
             return (b.x if side == "L" else b.x + b.w), b.row_y(col)
-        # T / B: x no meio-ancora (x = L5 + deslocamento), y na borda
+        # T / B: x at the anchor (x = L5 + offset), y at the edge
         return None, (b.y if side == "T" else b.y + b.h)
 
     def route(parent, pcol, pside, cside, child, ccol, chans, dashed, one_to_one=False):
@@ -431,47 +436,47 @@ def build(tables, fks, views):
         style = "vlink" if dashed else "fk"
         P(f"% link {parent}.{pcol} -> {child}.{ccol}{' (view derivation)' if dashed else ''}")
         P(f"\\draw[{style}] " + " -- ".join(pt(*p) for p in pts) + ";")
-        outv = {"R": (1, 0), "L": (-1, 0), "T": (0, -1), "B": (0, 1)}  # em px (y para baixo), para fora da caixa
+        outv = {"R": (1, 0), "L": (-1, 0), "T": (0, -1), "B": (0, 1)}  # in px (y downwards), out of the box
         deco_style = "vdeco" if dashed else "fk"
         for end_pt, side, kind in ((pts[0], pside, "one"), (pts[-1], cside, "many")):
             P(decoration(end_pt, outv[side], "one" if one_to_one else kind, deco_style, pt))
 
     for (child, ccol), (parent, pcol, ps, cs, ch) in FK_ROUTES.items():
-        one = tables[child]["pk"] == [ccol]  # a FK e a propria PK: relacao 1:1
+        one = tables[child]["pk"] == [ccol]  # the FK is the PK itself: a one-to-one relation
         route(parent, pcol, ps, cs, child, ccol, ch, False, one_to_one=one)
     for (child, ccol), (parent, pcol, ps, cs, ch) in VIEW_LINKS:
         route(parent, pcol, ps, cs, child, ccol, ch, True)
 
-    # ---- grupo de fora da figura
+    # ---- the group below the main part
     ob = [boxes[t] for t in OUTSIDE_TABLES]
     gx0, gx1 = L1 - 25, R5 + 25
     gy0 = OUTSIDE_Y - 48
     gy1 = max(b.y + b.h for b in ob) + 25
-    P("% --- group of tables that are not in the thesis figure")
+    P("% --- group of the tables below the main part")
     P(f"\\draw[outside] {pt(gx0, gy0)} rectangle {pt(gx1, gy1)};")
-    P(f"\\node[glabel, anchor=north west] at {pt(gx0 + 12, gy0 + 8)} {{Outside the thesis model}}; ")
-    P(f"\\node[gnote, anchor=north west] at {pt(gx0 + 12 + 262, gy0 + 9.5)} "
-      f"{{tables of the final database that are not in the thesis figure; the views are listed by name only}};")
-    # caixa das visoes (so os nomes), na coluna 4 do layout
+    label = "Other tables"
+    P(f"\\node[glabel, anchor=north west] at {pt(gx0 + 12, gy0 + 8)} {{{label}}}; ")
+    P(f"\\node[gnote, anchor=north west] at {pt(gx0 + 12 + text_px(label, 8.2, True) + 58, gy0 + 9.5)} "
+      f"{{tables of the final database outside the main model; the views are listed by name only}};")
+    # box of the views (names only), in layout column 4
     vb_x, vb_w = L4 + COL4_SHIFT - 40, cw["c4"] + 40
     vb_h = HEADER_H + ROW_H * len(VIEWS_NAMES_ONLY) + 8
     vb_y = OUTSIDE_Y
     vw_w = max(text_px(v, FONT_PT) for v in VIEWS_NAMES_ONLY) + 24
-    vb_w = max(vb_w, vw_w, text_px("Views outside the thesis figure", HEAD_PT, True) + 20)
-    vb_x = (L5 - 30) - vb_w  # encosta a esquerda de file_original_values
-    P("% --- views outside the thesis figure (names only)")
+    vb_w = max(vb_w, vw_w, text_px(VIEWS_BOX_HEAD, HEAD_PT, True) + 20)
+    vb_x = (L5 - 30) - vb_w  # just to the left of file_original_values
+    P("% --- views listed by name only")
     P(f"\\draw[vbox] {pt(vb_x, vb_y)} rectangle {pt(vb_x + vb_w, vb_y + vb_h)};")
-    P(f"\\node[vhead] at {pt(vb_x + vb_w / 2, vb_y + 20)} {{Views outside the thesis figure}};")
+    P(f"\\node[vhead] at {pt(vb_x + vb_w / 2, vb_y + 20)} {{{VIEWS_BOX_HEAD}}};")
     for i, v in enumerate(VIEWS_NAMES_ONLY):
         P(f"\\node[vname] at {pt(vb_x + 12, vb_y + HEADER_H + ROW_H * (i + 0.5))} {{{esc(v)}}};")
 
-    # ---- titulo e legenda (acima de FunctionCatalog, no canto livre da figura)
+    # ---- title and legend (above FunctionCatalog, in the free corner of the drawing)
     lx, ly = L1, 150
     P("% --- title and legend")
     P(f"\\node[title, anchor=south west] at {pt(L1, 118)} {{Denethor provenance database \\textemdash{{}} "
       f"final state of release V1.1}};")
-    P(f"\\node[gnote, anchor=north west] at {pt(L1, 122)} {{14 tables, 7 views; layout of the thesis figure "
-      f"(denethor\\_model\\_v4)}};")
+    P(f"\\node[gnote, anchor=north west] at {pt(L1, 122)} {{14 tables, 7 views}};")
     lw = cw["c1"]
     P(f"\\draw[legend] {pt(lx, ly)} rectangle {pt(lx + lw, ly + 190)};")
     rows = [("PK", "primary key"), ("FK", "foreign key")]
@@ -480,7 +485,7 @@ def build(tables, fks, views):
         P(f"\\node[ckey, anchor=west] at {pt(lx + 8, yy)} {{{k}}};")
         P(f"\\node[cname, anchor=west] at {pt(lx + 34, yy)} {{{txt}}};")
         yy += 22
-    # exemplo de ligacao um-para-muitos
+    # example of a one-to-many link
     P(f"\\draw[fk] {pt(lx + 8, yy)} -- {pt(lx + 52, yy)};")
     P(decoration((lx + 8, yy), (1, 0), "one", "fk", pt))
     P(decoration((lx + 52, yy), (-1, 0), "many", "fk", pt))
@@ -500,13 +505,13 @@ def build(tables, fks, views):
     P(f"\\node[cname, anchor=west] at {pt(lx + 66, yy)} {{view (shaded header)}};")
     yy += 22
     P(f"\\draw[outside] {pt(lx + 8, yy - 8)} rectangle {pt(lx + 52, yy + 8)};")
-    P(f"\\node[cname, anchor=west] at {pt(lx + 66, yy)} {{not in the thesis figure}};")
+    P(f"\\node[cname, anchor=west] at {pt(lx + 66, yy)} {{outside the main model}};")
     return "\n".join(out) + "\n", boxes, vcols, (L1, R5, OUTSIDE_Y, gy1)
 
 
-PREAMBLE = r"""% Esquema relacional do banco de proveniencia do Denethor, estado final da release V1.1.
-% GERADO por generate_schema_tikz.py a partir de database/schema.sql: nao editar a mao.
-% Compila com pdflatex (standalone + TikZ; nada depende de arquivos da tese).
+PREAMBLE = r"""% Relational schema of the Denethor provenance database, final state of release V1.1.
+% GENERATED by generate_schema_tikz.py from database/schema.sql: do not edit by hand.
+% Compiles with pdflatex (standalone + TikZ; no other file is needed).
 \documentclass[tikz,border=8pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -544,7 +549,7 @@ POSTAMBLE = r"""\end{tikzpicture}
 
 
 # --------------------------------------------------------------------------------------------------
-# 5. Conferencia: .tex gerado x schema.sql
+# 5. Check: the generated .tex against schema.sql
 # --------------------------------------------------------------------------------------------------
 
 
@@ -553,13 +558,13 @@ def unesc(s):
 
 
 def parse_tex(tex):
-    """Le de volta o .tex: tabelas/visoes com suas colunas, tipos e marcas."""
+    """Read the .tex back: the tables and views with their columns, types and marks."""
     found, cur = {}, None
     for m in re.finditer(r"\\node\[(thead|vhead|cname|ctype|ckey|vname)\] at \([^)]*\) \{(.*?)\};", tex):
         kind, txt = m.groups()
         if kind in ("thead", "vhead"):
             cur = unesc(txt)
-            if cur.startswith("Views outside") or cur.startswith("Outside"):
+            if cur == VIEWS_BOX_HEAD:  # the box of the views listed by name only, not a table
                 cur = None
                 continue
             found[cur] = {"cols": [], "kind": kind}
@@ -582,42 +587,43 @@ def check(tex, tables, fks, views):
     errors = []
     expected = set(tables) | {v for v in views if v not in VIEWS_NAMES_ONLY}
     for t in sorted(expected - set(found)):
-        errors.append(f"no .tex falta: {t}")
+        errors.append(f"missing in the .tex: {t}")
     for t in sorted(set(found) - expected):
-        errors.append(f"no .tex sobra: {t}")
+        errors.append(f"extra in the .tex: {t}")
     n_cols = n_cols_view = 0
     for t in sorted(expected & set(found)):
         exp = tables[t]["cols"] if t in tables else vcols[t]
         got = [(c[0], c[1]) for c in found[t]["cols"]]
         if got != exp:
-            errors.append(f"{t}: colunas/tipos/ordem diferem\n   banco: {exp}\n   .tex : {got}")
+            errors.append(f"{t}: columns, types or order differ\n   schema: {exp}\n   .tex  : {got}")
         if t in tables:
             n_cols += len(exp)
             for c in found[t]["cols"]:
                 want = mark_of(t, c[0], tables, fks)
                 if c[2] != want:
-                    errors.append(f"{t}.{c[0]}: marca {c[2]!r} no .tex, {want!r} no banco")
+                    errors.append(f"{t}.{c[0]}: mark {c[2]!r} in the .tex, {want!r} in the schema")
         else:
             n_cols_view += len(exp)
     if sorted(names_only) != sorted(VIEWS_NAMES_ONLY):
-        errors.append(f"caixa de visoes: {names_only} != {VIEWS_NAMES_ONLY}")
-    if set(VIEWS_NAMES_ONLY) | {v for v in THESIS_VIEWS} != set(views):
-        errors.append("as visoes do script nao cobrem as visoes do schema.sql")
-    fk_banco = {(f[0], f[1], f[2], f[3]) for f in fks}
-    fk_rotas = {(c, cc, p, pc) for (c, cc), (p, pc, *_r) in FK_ROUTES.items()}
-    if fk_banco != fk_rotas:
-        errors.append(f"FKs: so no banco {sorted(fk_banco - fk_rotas)}; so no layout {sorted(fk_rotas - fk_banco)}")
+        errors.append(f"box of views: {names_only} != {VIEWS_NAMES_ONLY}")
+    if set(VIEWS_NAMES_ONLY) | {v for v in MAIN_VIEWS} != set(views):
+        errors.append("the views of the script do not cover the views of schema.sql")
+    fk_schema = {(f[0], f[1], f[2], f[3]) for f in fks}
+    fk_routes = {(c, cc, p, pc) for (c, cc), (p, pc, *_r) in FK_ROUTES.items()}
+    if fk_schema != fk_routes:
+        errors.append(f"FKs: only in the schema {sorted(fk_schema - fk_routes)}; "
+                      f"only in the layout {sorted(fk_routes - fk_schema)}")
     n_links = len(re.findall(r"^% link ", tex, re.M))
     return errors, dict(tables=len([t for t in found if t in tables]), views_with_cols=len(
         [t for t in found if t in views]), views_names_only=len(names_only), columns_tables=n_cols,
-        columns_views=n_cols_view, fks_schema=len(fk_banco), links_tex=n_links)
+        columns_views=n_cols_view, fks_schema=len(fk_schema), links_tex=n_links)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("schema", help="caminho do schema.sql")
+    ap.add_argument("schema", help="path of schema.sql")
     ap.add_argument("-o", "--output", default=str(Path(__file__).with_name("denethor_schema_v1.1.tex")))
-    ap.add_argument("--check", metavar="TEX", help="so confere um .tex ja gerado contra o schema.sql")
+    ap.add_argument("--check", metavar="TEX", help="only check a .tex already generated against schema.sql")
     args = ap.parse_args()
     sql = Path(args.schema).read_text(encoding="utf-8")
     tables, fks, views = parse_schema(sql)
@@ -627,17 +633,17 @@ def main():
         body, *_ = build(tables, fks, views)
         tex = PREAMBLE + body + POSTAMBLE
         Path(args.output).write_text(tex, encoding="utf-8")
-        print(f"escrito: {args.output}")
+        print(f"written: {args.output}")
     errors, counts = check(tex, tables, fks, views)
-    print("contagens:", counts)
-    print(f"schema.sql: {len(tables)} tabelas, {len(views)} visoes, {len(fks)} chaves estrangeiras, "
-          f"{sum(len(t['cols']) for t in tables.values())} colunas de tabela")
+    print("counts:", counts)
+    print(f"schema.sql: {len(tables)} tables, {len(views)} views, {len(fks)} foreign keys, "
+          f"{sum(len(t['cols']) for t in tables.values())} table columns")
     if errors:
-        print("DIVERGENCIAS:")
+        print("DIFFERENCES:")
         for e in errors:
             print(" -", e)
         sys.exit(1)
-    print("conferencia: OK (todas as tabelas, colunas, tipos, marcas PK/FK e FKs do schema.sql estao no .tex, e vice-versa)")
+    print("check: OK (every table, column, type, PK/FK mark and FK of schema.sql is in the .tex, and vice versa)")
 
 
 if __name__ == "__main__":

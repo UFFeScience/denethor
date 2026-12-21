@@ -8,9 +8,9 @@
 -- What it does:
 --   a) file_hash_code = hexadecimal sha256 of the bytes of the file, for the 1437 files of the dump:
 --      201 input files (data/full_dataset), 201 trees (tree), 795 subtrees (subtree) and 240 mafdb.
---      Input files, trees and subtrees come from resources/data (LF line endings); the mafdb were
---      regenerated locally with the same code as activities 3 and 4 (name = sha256 of the canonical
---      content, and name and size equal to those in the database in 240/240).
+--      The files come from resources/data (LF line endings); the mafdb were regenerated locally with
+--      the same code as activities 3 and 4 (name = sha256 of the canonical content, and name and size
+--      equal to those in the database in 240/240). The same hashes are in database/file_hashes.csv.
 --   b) file_size of the 201 input files = size of the LF version in the repo (the copy sent to S3 had
 --      CRLF, 1 byte more per line; 9187 bytes in total). The previous value stays in
 --      file_original_values.
