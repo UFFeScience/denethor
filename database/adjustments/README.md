@@ -33,7 +33,12 @@ psql -d denethor -v ON_ERROR_STOP=1 -f 09_normalize_old_format_statistics.sql
 psql -d denethor -v ON_ERROR_STOP=1 -f 10_vm_cost_per_second.sql
 psql -d denethor -v ON_ERROR_STOP=1 -f 11_drop_working_tables_columns_and_views.sql
 psql -d denethor -v ON_ERROR_STOP=1 -f 12_translate_text_values.sql
+psql -d denethor -v ON_ERROR_STOP=1 -f ../maintenance/database_procs.sql
 ```
+
+The last command is not an adjustment: it creates the procedure `delete_execution_data`, which the final-state dump
+has and the dump of 2025-06-29 does not, and changes no row. With it, the schema of the database is that of
+[`../schema.sql`](../schema.sql).
 
 - 05 comes after 06 because it recalculates the makespan from the activations that 02 and 06 adjust.
 - 01 runs only on the freshly restored dump, before 07: it creates `vw_function_catalog` with the column `cpu`,

@@ -84,18 +84,19 @@ cmp out/I002_T7_C5_D18_VM5__fx68-72__vm124.txt \
 ## Where the database comes from
 
 The database in its final state is the dump of the database as recorded (`database/backup_29-06-2025/`) with the
-adjustment scripts of `database/adjustments/` applied in order. Each script states what it changes, why, the result
+adjustment scripts of `database/adjustments/` applied in order and the procedure of
+`database/maintenance/database_procs.sql` loaded after them. Each script states what it changes, why, the result
 it must print and how to undo it ([database/adjustments/README.md](../database/adjustments/README.md)).
-Restoring the first dump and applying the scripts leads to the content of the final-state dump, up to
-floating-point rounding (relative difference below 1e-13), the application time recorded in `file_original_values`
-and the last values of three sequences (`execution_file_ef_id_seq`, `execution_statistics_es_id_seq` and
-`service_execution_se_id_seq`), which differ.
+Restoring the first dump, applying the scripts and loading the procedure leads to the content of the final-state
+dump, up to floating-point rounding (relative difference below 1e-13), the application time recorded in
+`file_original_values` and the last values of three sequences (`execution_file_ef_id_seq`,
+`execution_statistics_es_id_seq` and `service_execution_se_id_seq`), which differ.
 
 The schema of the final state is in [database/schema.sql](../database/schema.sql): the ten tables of the
 provenance model, two tables with the parameters of the instance generator (`vm_configurations` and
-`bucket_ranges`), `file_original_values` and `file_metrics`, and seven views. An empty database with the same
-tables and views, except `file_metrics`, is created by `database/maintenance/database_creation.sql` and
-`database_views.sql`.
+`bucket_ranges`), `file_original_values` and `file_metrics`, seven views and the procedure `delete_execution_data`.
+An empty database with the same tables, views and procedure, except `file_metrics`, is created by
+`database/maintenance/database_creation.sql`, `database_views.sql` and `database_procs.sql`.
 
 ## If a step fails
 

@@ -101,7 +101,8 @@ class ScratchServer:
         try:
             with connection.cursor() as cursor:
                 for relative in ("database/maintenance/database_creation.sql",
-                                 "database/maintenance/database_views.sql"):
+                                 "database/maintenance/database_views.sql",
+                                 "database/maintenance/database_procs.sql"):
                     cursor.execute((REPO_ROOT / relative).read_text(encoding="utf-8"))
             connection.commit()
         finally:

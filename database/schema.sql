@@ -3,16 +3,20 @@
 --
 -- Generated with pg_dump 16 (--schema-only --no-owner --no-privileges) from the database restored from
 -- backup_29-06-2025/pg_dump_29_06_2025.backup with the adjustments 01, 02, 03, 05, 06, 07, 08, 09, 10, 11 and
--- 12 of adjustments/ applied. DDL only, no data. The only lines removed from the pg_dump text are \restrict and
--- \unrestrict, whose key is random at every run.
+-- 12 of adjustments/ applied, and then maintenance/database_procs.sql loaded (it creates the procedure). DDL only,
+-- no data. The only lines removed from the pg_dump text are \restrict and \unrestrict, whose key is random at
+-- every run.
 --
--- Content: 14 tables, 7 views and 11 sequences.
+-- Content: 14 tables, 7 views, 11 sequences and 1 procedure.
 --   Provenance model (10): provider, provider_configuration, workflow, workflow_activity,
 --     workflow_execution, service_execution, file, execution_file, statistics, execution_statistics.
 --   Parameters of the instance generator (2): vm_configurations (the VM panel) and bucket_ranges (the
 --     storage price ranges).
 --   file_original_values: the size of the input files as the functions read them (adjustment 03).
 --   file_metrics: the transfer measurements of the utility in src/file_metrics.
+--   delete_execution_data(p_execution_tag): the procedure of maintenance/database_procs.sql, loaded after the
+--     adjustments (it belongs to none of them). It deletes the rows of one execution in execution_file,
+--     execution_statistics, service_execution and workflow_execution, so that its logs can be imported again.
 -- The quarantine tables, the tables of original values, the control columns that the other adjustments
 -- create and three convenience views are dropped by adjustment 11. Adjustment 07 replaces
 -- provider_configuration.cpu (integer) with vcpu numeric(5,3).
@@ -57,6 +61,72 @@ SET check_function_bodies = false;
 SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
+
+--
+-- Name: delete_execution_data(character varying); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public.delete_execution_data(IN p_execution_tag character varying)
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    v_deleted_count INT;
+BEGIN
+    
+    -- Example call:
+    -- CALL delete_execution_data('wetag_xxxxxxxxxxxxx');
+    
+    -- Delete from the execution_file table
+    DELETE FROM execution_file
+    WHERE
+        se_id IN (
+            SELECT se_id
+            FROM
+                service_execution se
+                JOIN workflow_execution we ON se.we_id = we.we_id
+            WHERE
+                execution_tag = p_execution_tag
+        );
+    GET DIAGNOSTICS v_deleted_count = ROW_COUNT;
+    RAISE NOTICE 'Deleted % rows from execution_file', v_deleted_count;
+
+    -- Delete from the execution_statistics table
+    DELETE FROM execution_statistics
+    WHERE
+        se_id IN (
+            SELECT se_id
+            FROM
+                service_execution se
+                JOIN workflow_execution we ON se.we_id = we.we_id
+            WHERE
+                execution_tag = p_execution_tag
+        );
+    GET DIAGNOSTICS v_deleted_count = ROW_COUNT;
+    RAISE NOTICE 'Deleted % rows from execution_statistics', v_deleted_count;
+
+    -- Delete from the service_execution table
+    DELETE FROM service_execution
+    WHERE
+        se_id IN (
+            SELECT se_id
+            FROM
+                service_execution se
+                JOIN workflow_execution we ON se.we_id = we.we_id
+            WHERE
+                execution_tag = p_execution_tag
+        );
+    GET DIAGNOSTICS v_deleted_count = ROW_COUNT;
+    RAISE NOTICE 'Deleted % rows from service_execution', v_deleted_count;
+
+    -- Delete from the workflow_execution table
+    DELETE FROM workflow_execution
+    WHERE
+        execution_tag = p_execution_tag;
+    GET DIAGNOSTICS v_deleted_count = ROW_COUNT;
+    RAISE NOTICE 'Deleted % rows from workflow_execution', v_deleted_count;
+END;
+$$;
+
 
 SET default_tablespace = '';
 

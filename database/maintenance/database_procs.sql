@@ -57,6 +57,3 @@ BEGIN
     RAISE NOTICE 'Deleted % rows from workflow_execution', v_deleted_count;
 END;
 $$;
-
--- Calling the procedure with CALL
-CALL delete_execution_data('wetag_xxxxxxxxxxxxx');

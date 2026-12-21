@@ -487,9 +487,9 @@ psql -d denethor -f database/maintenance/database_views.sql
 psql -d denethor -f database/maintenance/database_procs.sql
 ```
 
-Then set the `DENETHOR_DB_*` variables in `.env`. To start from the published executions instead of an empty database, restore the dump of `database/final_state/` ([Reproducing the published results](#reproducing-the-published-results)); importing an archived run into it writes nothing, because its executions are already there.
+Then set the `DENETHOR_DB_*` variables in `.env`. To start from the published executions instead of an empty database, restore the dump of `database/final_state/` ([Reproducing the published results](#reproducing-the-published-results)); importing an archived run into it writes nothing, because its executions are already there. The dump already has the procedure `delete_execution_data`, so the last command above is not needed after restoring it.
 
-These scripts create the tables and views of the published database, except the table `file_metrics`, which belongs to [the file_metrics utility](#the-file_metrics-utility).
+These scripts create the tables, views and procedure of the published database, except the table `file_metrics`, which belongs to [the file_metrics utility](#the-file_metrics-utility).
 
 ### 2. Import a run
 
@@ -554,7 +554,7 @@ erDiagram
 | `statistics`, `execution_statistics` | Custom statistics and their values |
 | `vm_configurations`, `bucket_ranges` | VM types (slowdown, cost, storage, bandwidth) and S3 pricing tiers |
 
-Useful extras: the views `vw_task` (the distinct tasks, activity + inputs + outputs, used for instance generation), `vw_service_execution_task` and `vw_service_execution_files_agg`, on which the two are built, `vw_file_type`, `vw_function_catalog`, `vw_file` and `vw_execution_file_detail` (one row per activation, file and transfer type, read by the derivation-path query); the procedure `CALL delete_execution_data('wetag_…')`, which deletes one execution's data; and the evaluation queries in `database/thesis_queries/` and `database/article_queries/`. `database/schema.sql` is the complete schema of the published database (14 tables, 7 views): besides the tables above, it has `file_original_values`, with the size of the input files as the functions read them, and `file_metrics`.
+Useful extras: the views `vw_task` (the distinct tasks, activity + inputs + outputs, used for instance generation), `vw_service_execution_task` and `vw_service_execution_files_agg`, on which the two are built, `vw_file_type`, `vw_function_catalog`, `vw_file` and `vw_execution_file_detail` (one row per activation, file and transfer type, read by the derivation-path query); the procedure `CALL delete_execution_data('wetag_…')`, which deletes one execution's data; and the evaluation queries in `database/thesis_queries/` and `database/article_queries/`. `database/schema.sql` is the complete schema of the published database (14 tables, 7 views and the procedure `delete_execution_data`): besides the tables above, it has `file_original_values`, with the size of the input files as the functions read them, and `file_metrics`.
 
 The diagram of that schema, with every table, column and key and the seven views, is in [docs/schema/denethor_schema_v1.1.pdf](docs/schema/denethor_schema_v1.1.pdf). Its TikZ source, `docs/schema/denethor_schema_v1.1.tex`, is generated from `database/schema.sql` by `docs/schema/generate_schema_tikz.py`, which also checks an existing source against the schema (`--check`).
 
