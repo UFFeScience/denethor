@@ -10,6 +10,7 @@ Importing an execution that is already recorded writes nothing: see
 import os, sys, timeit, json, argparse, traceback
 from pathlib import Path
 from denethor.utils import utils as du
+from denethor.provenance.file_hashes import FileHashError
 from denethor.provenance.run_metadata import (  # noqa: F401  (also the API of the tests)
     MetadataError,
     collect_executions,
@@ -65,7 +66,7 @@ def main(argv=None):
         try:
             report = import_execution(execution)
         except Exception as exc:
-            if not isinstance(exc, FileNotFoundError):
+            if not isinstance(exc, (FileNotFoundError, FileHashError)):
                 traceback.print_exc()
             failure = (execution_tag, exc)
             break
@@ -96,8 +97,12 @@ def main(argv=None):
         tag, exc = failure
         not_started = len(executions) - len(reports) - 1
         print(f"\nerror: execution {tag} failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+        if isinstance(exc, FileHashError):
+            next_step = "Running the same command again stops at the same point: resolve the hash problem above first."
+        else:
+            next_step = "Run the same command again to import what is missing."
         print(f"The activations committed before the error are kept and {not_started} later executions were not "
-              f"started. Run the same command again to import what is missing.", file=sys.stderr)
+              f"started. {next_step}", file=sys.stderr)
         sys.exit(1)
 
 

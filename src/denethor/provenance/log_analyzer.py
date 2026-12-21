@@ -115,10 +115,14 @@ def extract_and_persist_log_data(
                 f">>>>>> Saving Service Execution info: [{service_execution_db.se_id}]={activity.activity_name} ({service_execution_db.duration} ms)"
             )
 
-            # Files and transfers of the activation, in batch
-            execution_file_service.process_execution_files_in_batch(
-                service_execution.execution_files, service_execution_db
-            )
+            # Files and transfers of the activation, in batch; a file with two hashes in the activation, or recorded
+            # with another hash, is refused with nothing of the activation written
+            try:
+                execution_file_service.process_execution_files_in_batch(
+                    service_execution.execution_files, service_execution_db
+                )
+            except ValueError as error:
+                raise type(error)(f"{parser.describe_activation(service_execution)}: {error}") from error
 
             # Custom statistics of the activation; the statistics themselves were registered from statistics_info
             for exec_stat in service_execution.execution_statistics:

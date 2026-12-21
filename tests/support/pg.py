@@ -78,6 +78,10 @@ class ScratchServer:
         """Create a database without any table (for ``pg_restore``) and return its DSN."""
         return self._create_database("template0")
 
+    def copy_database(self, dsn: str) -> str:
+        """Create a copy of the database ``dsn``, to which no session may be connected, and return its DSN."""
+        return self._create_database(dict(part.split("=", 1) for part in dsn.split())["dbname"])
+
     def drop_database(self, dsn: str) -> None:
         name = dict(part.split("=", 1) for part in dsn.split())["dbname"]
         self._admin(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')

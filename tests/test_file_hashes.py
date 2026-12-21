@@ -2,14 +2,20 @@
 03 hold the same 1,437 values, and the function that the activations use gives them.
 
 The manifest is what the provenance import reads for the logs that have no ``FileHash`` (written before release
-1.1); adjustment 03 writes the same values into the database restored from the dump of 2025-06-29.
+1.1); adjustment 03 writes the same values into the database restored from the dump of 2025-06-29. A manifest with a
+line that is not ``file_name;file_path;sha256`` (three columns, 64 lowercase hexadecimal digits, a pair seen once) is
+refused with the line.
 """
+import hashlib
+import random
 import re
 import subprocess
 import sys
 from collections import Counter
 
-from denethor.provenance.file_hashes import MANIFEST, load_manifest
+import pytest
+
+from denethor.provenance.file_hashes import MANIFEST, ManifestError, load_manifest
 from denethor.utils.file_utils import sha256_of_file
 
 # Folder of resources/data of each group of files (the folder of file_path in the bucket)
@@ -78,3 +84,40 @@ def test_a_copy_with_crlf_line_endings_has_another_hash(repo_root, tmp_path):
     assert set(re.findall(r"FileName: ORTHOMCL1\\t .*?FileSize: (\d+) bytes", log)) == {str(copy.stat().st_size)}
     # The checkout keeps the bytes of resources/data: no line ending conversion
     assert "resources/data/** -text" in (repo_root / ".gitattributes").read_text("utf-8").splitlines()
+
+
+def test_sha256_of_file_reads_every_block(tmp_path):
+    """A file of more than two blocks of 1 MiB whose size is not a multiple of the block."""
+    data = random.Random(7).randbytes(2 * (1 << 20) + 12345)
+    path = tmp_path / "large"
+    path.write_bytes(data)
+    assert sha256_of_file(str(path)) == hashlib.sha256(data).hexdigest()
+
+
+HEADER = "file_name;file_path;sha256"
+SHA = "0123456789abcdef" * 4
+
+
+@pytest.mark.parametrize("lines, error", [
+    (["file_name;file_path", f"a;tree/a;{SHA}"], "line 1: the header is 'file_name;file_path', not "
+                                                 "'file_name;file_path;sha256'"),
+    ([HEADER, "a;tree/a"], "line 2: 2 columns, not 3: 'a;tree/a'"),
+    ([HEADER, f"a;tree/a;{SHA};x"], f"line 2: 4 columns, not 3: 'a;tree/a;{SHA};x'"),
+    ([HEADER, f"a;tree/a;{SHA}", f"b;tree/b;{SHA.upper()}"], f"line 3: the sha256 '{SHA.upper()}' is not 64 lowercase"),
+    ([HEADER, f"a;tree/a;{SHA[:63]}"], f"line 2: the sha256 '{SHA[:63]}' is not 64 lowercase"),
+    ([HEADER, f"a;tree/a;{SHA}0"], f"line 2: the sha256 '{SHA}0' is not 64 lowercase"),
+    ([HEADER, "a;tree/a;"], "line 2: the sha256 '' is not 64 lowercase"),
+    ([HEADER, f"a;tree/a;{SHA}", f"a;tree/a;{SHA[::-1]}"], f"line 3: file a (path tree/a) appears twice: "
+                                                          f"'a;tree/a;{SHA[::-1]}'"),
+], ids=["header", "2 columns", "4 columns", "uppercase", "63 digits", "65 digits", "empty", "repeated pair"])
+def test_a_malformed_manifest_is_refused_with_its_line(tmp_path, lines, error):
+    path = tmp_path / "file_hashes.csv"
+    path.write_text("\n".join(lines) + "\n", "utf-8")
+    with pytest.raises(ManifestError, match=re.escape(f"{path}, {error}")):
+        load_manifest(path)
+
+
+def test_the_same_name_in_another_path_is_another_file_of_the_manifest(tmp_path):
+    path = tmp_path / "file_hashes.csv"
+    path.write_text("\n".join([HEADER, f"a;tree/a;{SHA}", f"a;subtree/a;{SHA}"]) + "\n", "utf-8")
+    assert load_manifest(path) == {("a", "tree/a"): SHA, ("a", "subtree/a"): SHA}

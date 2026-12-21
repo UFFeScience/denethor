@@ -8,6 +8,7 @@ from denethor.core.repository import *
 from denethor.core.service import *
 from . import log_retriever_manager as lrm
 from . import log_analyzer as lam
+from .file_hashes import FileHashError
 
 
 @dataclass
@@ -66,6 +67,25 @@ def steps_to_import(workflow_steps: List[Dict], errors: Optional[List[str]], fai
     return [(step, i < position) for i, step in enumerate(active[: position + 1])]
 
 
+def check_that_every_file_has_a_hash() -> None:
+    """Raise ``FileHashError`` when a file of the database has no ``file_hash_code``.
+
+    Release 1.1 compares the hash of each file with the one recorded for it, so it imports only into a database where
+    every file has one. The hashes are not filled in here: the message says how.
+    """
+    missing = session.query(File).filter(File.file_hash_code.is_(None)).count()
+    if missing:
+        session.rollback()
+        files = "1 file of the database has" if missing == 1 else f"{missing} files of the database have"
+        raise FileHashError(
+            f"{files} no file_hash_code: nothing was imported, and no hash was filled in or changed. Release 1.1 "
+            "compares the SHA-256 of each file with the one recorded for it, so it imports only into a database "
+            "where every file has one. If the database is the dump of 2025-06-29 (database/backup_29-06-2025/), "
+            "apply the adjustments to it first (database/adjustments/README.md; adjustment 03 fills in the hashes). "
+            "If it was imported with a release older than 1.1, fill in the hashes of those files (the sha256 of "
+            "their bytes) before importing.")
+
+
 def import_provenance_from_aws(
     execution_tag: str,
     start_time_ms: int,
@@ -102,8 +122,9 @@ def import_provenance_from_aws(
       is counted in ``ImportReport.incomplete`` (its file counts differ from its rows of execution_file).
 
     The registrations of the first point are committed together, then the workflow execution, then each new
-    activation in a transaction of its own. In offline mode the log file of every active step is checked before
-    the first write, so a missing file stops the import with nothing written for this execution.
+    activation in a transaction of its own. Before the first write, a database with a file without
+    ``file_hash_code`` stops the import (:func:`check_that_every_file_has_a_hash`); in offline mode the log file of
+    every active step is checked too, so a missing file stops the import with nothing written for this execution.
 
     Returns:
         ImportReport: whether the execution was created, and the activations imported and already recorded.
@@ -111,6 +132,8 @@ def import_provenance_from_aws(
 
     report = ImportReport(execution_tag, failure=failure_info(errors))
     steps = steps_to_import(workflow_steps, errors, failed_activity)
+
+    check_that_every_file_has_a_hash()
 
     if const.is_offline():
         required = [step for step, needed in steps if needed]

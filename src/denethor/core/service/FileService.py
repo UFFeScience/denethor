@@ -1,7 +1,15 @@
 from sqlalchemy.orm import Session
 from denethor.core.repository.FileRepository import FileRepository
 from denethor.core.model.File import File
+from denethor.provenance.file_hashes import FileHashError
 from sqlalchemy import tuple_, insert
+
+# What the message of a hash other than the recorded one says after the two hashes (README.md, "2. Import a run")
+DIVERGENT_HASH_HELP = (
+    "Probable causes: a copy of the file with other line endings (CRLF), the same location rewritten with other "
+    "content, or an altered log. Ways out: import the execution into another database; or check the bytes of the "
+    "file (sha256sum) and, if the recorded value is the wrong one, fix the row of file (README.md, \"2. Import a "
+    "run\").")
 
 
 class FileService:
@@ -38,7 +46,8 @@ class FileService:
         Handles the batch creation or retrieval of files.
 
         A file is looked up by name, bucket and path. A file already recorded keeps its row; if its hash differs from
-        the one given, ``ValueError`` is raised and nothing is written or updated. The new rows are flushed, not
+        the one given, ``FileHashError`` is raised and nothing is written or updated (the recorded value is kept).
+        The same file with two hashes among ``files`` raises ``FileHashError`` too. The new rows are flushed, not
         committed: the caller ends the transaction.
 
         Args:
@@ -52,8 +61,8 @@ class FileService:
         for file in files:
             key = (file.file_name, file.file_bucket, file.file_path)
             if key in unique_files and unique_files[key].file_hash_code != file.file_hash_code:
-                raise ValueError(f"file {file.file_name} (bucket {file.file_bucket}, path {file.file_path}) has two "
-                                 f"hashes: {unique_files[key].file_hash_code} and {file.file_hash_code}")
+                raise FileHashError(f"file {file.file_name} (bucket {file.file_bucket}, path {file.file_path}) has "
+                                    f"two hashes: {unique_files[key].file_hash_code} and {file.file_hash_code}")
             unique_files[key] = file
 
         # Build a list of tuples for correlated filtering
@@ -80,10 +89,11 @@ class FileService:
         for key, file in unique_files.items():
             recorded = existing_files_map.get(key)
             if recorded is not None and recorded.file_hash_code != file.file_hash_code:
-                raise ValueError(
+                raise FileHashError(
                     f"file {file.file_name} (bucket {file.file_bucket}, path {file.file_path}) is recorded with "
                     f"file_hash_code {recorded.file_hash_code}, and the log (or the manifest, for a log without "
-                    f"FileHash) gives {file.file_hash_code}: nothing was written or updated")
+                    f"FileHash) gives {file.file_hash_code}: nothing of the activation was written, and the recorded "
+                    f"value was not changed. {DIVERGENT_HASH_HELP}")
 
         # Insert new files in batch
         new_files = [

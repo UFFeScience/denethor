@@ -6,8 +6,13 @@
   manifest, by file name and path;
 * a file in neither stops its activation, and a hash other than the recorded one stops the import with nothing
   written: both end with code 1;
+* a ``FileHash`` that is present must be a SHA-256 (64 lowercase hexadecimal digits); an empty one is an error, and
+  the manifest is not used for it;
+* a database with a file without a hash is refused before the first write, and a refusal of a hash ends with a line
+  that says that running the import again does not get past it;
 * ``file.file_hash_code`` is ``NOT NULL`` in the database of ``database_creation.sql`` and in the final dump.
 """
+import json
 import os
 import re
 import subprocess
@@ -23,13 +28,43 @@ from denethor.executor import run_cli
 from denethor.provenance.file_hashes import load_manifest
 from denethor.utils.file_utils import sha256_of_file
 
-from import_helpers import EC2_TAG, TABLES, fingerprint, query, run_import
+from import_helpers import EC2_TAG, TABLES, content, execute, fingerprint, query, run_import
 
 pytestmark = pytest.mark.pg
 
 INPUTS = ("ORTHOMCL1", "ORTHOMCL256")
 FILE_TRANSFER = re.compile(r"FILE_TRANSFER (RequestId: .*)$")
 SHA256 = re.compile(r"[0-9a-f]{64}")
+# The first activation of the EC2 fixture: it consumes ORTHOMCL1 and produces tree_ORTHOMCL1.nexus, which the
+# subtree_constructor activation of ORTHOMCL1 consumes
+FIRST_TREE = "uuid_0c469bc2_8b7a_47c3_ba95_4973b2f1dd63"
+STOPS_AT_THE_SAME_POINT = ("Running the same command again stops at the same point: resolve the hash problem above "
+                           "first.")
+RUN_AGAIN = "Run the same command again to import what is missing."
+
+
+def tree_log(logs: Path) -> Path:
+    return logs / "ec2" / f"log_{EC2_TAG}_tree_constructor.log"
+
+
+def change_transfer(log: Path, request_id: str, transfer_type: str, file_hash: str = None, rename: tuple = None):
+    """Change the ``FILE_TRANSFER`` record of ``transfer_type`` of an activation of a plain-text log: append
+    ``FileHash: file_hash`` and/or replace ``rename[0]`` by ``rename[1]``."""
+    lines = log.read_text("utf-8").splitlines(keepends=True)
+    changed = []
+    for line in lines:
+        if "FILE_TRANSFER" in line and request_id in line and f"TransferType: {transfer_type}" in line:
+            if rename:
+                line = line.replace(*rename)
+            if file_hash is not None:
+                line = line.rstrip("\n") + f"\t FileHash: {file_hash}\n"
+        changed.append(line)
+    assert changed != lines
+    log.write_text("".join(changed), "utf-8")
+
+
+def last_line(result) -> str:
+    return result.stderr.rstrip("\n").rsplit("\n", 1)[-1]
 
 
 def transfer_records(folder: Path) -> list[dict]:
@@ -179,6 +214,8 @@ def test_a_file_without_filehash_and_outside_the_manifest_stops_its_activation(p
             "is not in the manifest database/file_hashes.csv; the activation is not imported") in result.stderr
     assert query(provdb, "SELECT count(*) FROM service_execution WHERE request_id = %s", (request_id,)) == [(0,)]
     assert query(provdb, "SELECT count(*) FROM file WHERE file_name LIKE 'tree_NOT_IN%%'") == [(0,)]
+    assert last_line(result).endswith(STOPS_AT_THE_SAME_POINT) and RUN_AGAIN not in result.stderr
+    assert "Traceback" not in result.stderr
 
 
 def test_a_hash_other_than_the_recorded_one_stops_the_import_with_nothing_written(provdb, importer, logs):
@@ -247,6 +284,7 @@ def test_a_file_without_a_hash_is_refused_by_the_database(provdb, final_dump, re
     restored = final_dump("-t", "file")
     assert query(restored, "SELECT count(*), count(file_hash_code), count(DISTINCT file_hash_code) FROM file") \
         == [(1437, 1437, 1234)]
+    assert query(restored, "SELECT count(*) FROM file WHERE file_hash_code ~ '^[0-9a-f]{64}$'") == [(1437,)]
     with pytest.raises(psycopg2.errors.NotNullViolation, match="file_hash_code"):
         _insert_without_hash(restored)
 
@@ -266,3 +304,162 @@ def test_creation_model_and_final_dump_agree_on_the_nullable_columns(provdb, fin
             if creation[key] != final[key]} == {}
     assert {key: (model[key], creation[key]) for key in model if model[key] != creation[key]} == {}
     assert creation[("file", "file_hash_code")] is False
+
+
+TREE_ORTHOMCL1 = ("tree_ORTHOMCL1.nexus", "tree/tree_ORTHOMCL1.nexus")
+NOT_A_SHA256 = {
+    "abc": "abc",
+    "uppercase": load_manifest()[TREE_ORTHOMCL1].upper(),
+    "63 digits": load_manifest()[TREE_ORTHOMCL1][:63],
+    "65 digits": load_manifest()[TREE_ORTHOMCL1] + "0",
+    "empty": "",
+}
+
+
+@pytest.mark.parametrize("in_manifest", [True, False], ids=["in the manifest", "outside the manifest"])
+@pytest.mark.parametrize("value", NOT_A_SHA256.values(), ids=NOT_A_SHA256.keys())
+def test_a_filehash_that_is_not_a_sha256_stops_its_activation(provdb, importer, logs, value, in_manifest):
+    name = TREE_ORTHOMCL1[0] if in_manifest else "tree_NOT_IN_THE_MANIFEST.nexus"
+    change_transfer(tree_log(logs), FIRST_TREE, "produced", file_hash=value,
+                    rename=None if in_manifest else (TREE_ORTHOMCL1[0], name))
+
+    result = importer(provdb, logs / "ec2")
+    assert result.returncode == 1, result.stdout[-3000:] + result.stderr
+    read = "an empty FileHash" if value == "" else f"FileHash {value!r}"
+    assert (f"request_id {FIRST_TREE} of activity tree_constructor: the FILE_TRANSFER record of {name} (bucket "
+            f"denethor, path tree/{name}) has {read}, which is not a SHA-256 (64 lowercase hexadecimal digits); the "
+            "manifest is used only for a record without the field: the activation is not imported") in result.stderr
+    assert last_line(result).endswith(STOPS_AT_THE_SAME_POINT)
+    # The activation, the first of the execution, wrote nothing
+    assert counts_of(provdb, "service_execution", "execution_file", "file") == [(0, 0, 0)]
+
+
+def counts_of(dsn: str, *tables: str) -> list:
+    return query(dsn, "SELECT " + ", ".join(f"(SELECT count(*) FROM {table})" for table in tables))
+
+
+def all_tables(dsn: str) -> dict:
+    """``{table: (rows, md5 of the rows)}`` of every table of the database."""
+    names = [name for (name,) in query(dsn, "SELECT table_name FROM information_schema.tables "
+                                            "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'")]
+    return {name: query(dsn, f"SELECT count(*), md5(coalesce(string_agg(t::text, E'\\n' ORDER BY t::text), ''))"
+                             f" FROM {name} t")[0] for name in names}
+
+
+def test_a_database_with_a_file_without_a_hash_is_refused_before_the_first_write(provdb, importer, logs):
+    """As a database restored from the dump of 2025-06-29 without the adjustments, or imported before release 1.1."""
+    execute(provdb, "ALTER TABLE file ALTER COLUMN file_hash_code DROP NOT NULL; INSERT INTO file"
+                    " (file_name, file_bucket, file_path, file_size) VALUES ('x', 'denethor', 'tree/x', 1)")
+    before = all_tables(provdb)
+    assert len(before) > len(TABLES)
+
+    result = importer(provdb, logs / "ec2")
+    assert result.returncode == 1, result.stdout[-3000:] + result.stderr
+    assert "1 file of the database has no file_hash_code: nothing was imported, and no hash was filled in or " \
+           "changed." in result.stderr
+    assert "apply the adjustments to it first (database/adjustments/README.md" in result.stderr
+    assert "If it was imported with a release older than 1.1, fill in the hashes" in result.stderr
+    assert last_line(result).endswith(STOPS_AT_THE_SAME_POINT)
+    assert all_tables(provdb) == before
+
+
+def readme_update(repo_root: Path, sha256: str) -> str:
+    """The ``UPDATE`` of the README that fixes the row of file, with ``sha256``."""
+    readme = (repo_root / "README.md").read_text("utf-8")
+    (block,) = re.findall(r"```sql\n(UPDATE file SET file_hash_code = .*?)```", readme, re.S)
+    assert "'<sha256 of the file>'" in block
+    return block.replace("<sha256 of the file>", sha256)
+
+
+def test_a_wrong_hash_recorded_first_is_refused_until_the_row_of_file_is_fixed(provdb, other_db, importer, logs,
+                                                                               repo_root):
+    """The hash of tree_ORTHOMCL1.nexus is changed in the record of the activation that produces it: the import
+    records the wrong value and refuses the activation that consumes the file; with the log corrected it still
+    refuses; after the UPDATE of the README it completes, with the content of an import of the correct log."""
+    log = tree_log(logs)
+    correct = log.read_text("utf-8")
+    wrong = "1" * 64
+    change_transfer(log, FIRST_TREE, "produced", file_hash=wrong)
+    right = sha256_of_file(str(repo_root / "resources" / "data" / "tree_files" / TREE_ORTHOMCL1[0]))
+    assert right == load_manifest()[TREE_ORTHOMCL1] != wrong
+    refusal = (f"file {TREE_ORTHOMCL1[0]} (bucket denethor, path {TREE_ORTHOMCL1[1]}) is recorded with "
+               f"file_hash_code {wrong}, and the log (or the manifest, for a log without FileHash) gives {right}: "
+               "nothing of the activation was written, and the recorded value was not changed. Probable causes: a "
+               "copy of the file with other line endings (CRLF), the same location rewritten with other content, "
+               "or an altered log. Ways out: import the execution into another database; or check the bytes of the "
+               "file (sha256sum) and, if the recorded value is the wrong one, fix the row of file (README.md, "
+               "\"2. Import a run\").")
+    recorded_hash = "SELECT file_hash_code FROM file WHERE file_name = 'tree_ORTHOMCL1.nexus'"
+    consumers = ("SELECT count(*) FROM execution_file JOIN file USING (file_id) JOIN service_execution USING (se_id)"
+                 " JOIN workflow_activity USING (activity_id)"
+                 " WHERE file_name = 'tree_ORTHOMCL1.nexus' AND activity_name = 'subtree_constructor'")
+
+    for attempt in ("wrong log", "corrected log"):
+        result = importer(provdb, logs / "ec2")
+        assert result.returncode == 1, (attempt, result.stdout[-3000:] + result.stderr)
+        assert "of activity subtree_constructor: " + refusal in result.stderr, attempt
+        assert last_line(result).endswith(STOPS_AT_THE_SAME_POINT), attempt
+        assert query(provdb, recorded_hash) == [(wrong,)], attempt
+        assert query(provdb, consumers) == [(0,)], attempt
+        log.write_text(correct, "utf-8")
+
+    execute(provdb, readme_update(repo_root, right))
+    fixed = importer(provdb, logs / "ec2")
+    assert fixed.returncode == 0, fixed.stdout[-3000:] + fixed.stderr
+    reference = importer(other_db, logs / "ec2")
+    assert reference.returncode == 0, reference.stdout[-3000:] + reference.stderr
+    assert content(provdb) == content(other_db)
+
+
+def test_the_last_line_says_whether_running_the_import_again_gets_past_the_error(provdb, importer, logs):
+    aggregator = logs / "ec2" / f"log_{EC2_TAG}_maf_database_aggregator.log"
+    saved = aggregator.read_bytes()
+    aggregator.unlink()
+    other_error = importer(provdb, logs / "ec2")
+    assert other_error.returncode == 1 and "log files not found" in other_error.stderr
+    assert last_line(other_error).endswith(RUN_AGAIN) and STOPS_AT_THE_SAME_POINT not in other_error.stderr
+    aggregator.write_bytes(saved)
+
+    change_transfer(tree_log(logs), FIRST_TREE, "produced", file_hash="abc")
+    hash_error = importer(provdb, logs / "ec2")
+    assert hash_error.returncode == 1 and "FileHash 'abc'" in hash_error.stderr
+    assert last_line(hash_error).endswith(STOPS_AT_THE_SAME_POINT) and RUN_AGAIN not in hash_error.stderr
+
+
+def test_a_file_with_two_hashes_in_one_activation_stops_it_with_nothing_written(provdb, importer, logs):
+    """The activation consumes and produces the same location with different FileHash."""
+    log = tree_log(logs)
+    consumed = load_manifest()[("ORTHOMCL1", "data/full_dataset/ORTHOMCL1")]
+    produced = "1" * 64
+    change_transfer(log, FIRST_TREE, "consumed", file_hash=consumed)
+    change_transfer(log, FIRST_TREE, "produced", file_hash=produced,
+                    rename=("tree/tree_ORTHOMCL1.nexus", "data/full_dataset/ORTHOMCL1"))
+    change_transfer(log, FIRST_TREE, "produced", rename=("FileName: tree_ORTHOMCL1.nexus", "FileName: ORTHOMCL1"))
+
+    result = importer(provdb, logs / "ec2")
+    assert result.returncode == 1, result.stdout[-3000:] + result.stderr
+    assert (f"request_id {FIRST_TREE} of activity tree_constructor: file ORTHOMCL1 (bucket denethor, path "
+            f"data/full_dataset/ORTHOMCL1) has two hashes: {consumed} and {produced}") in result.stderr
+    assert counts_of(provdb, "service_execution", "execution_file", "file") == [(0, 0, 0)]
+    assert last_line(result).endswith(STOPS_AT_THE_SAME_POINT) and RUN_AGAIN not in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_the_filehash_of_a_log_is_read_when_the_run_metadata_does_not_list_it(provdb, importer, logs):
+    """The run metadata of ``lambda/`` (written before release 1.1) lists the FILE_TRANSFER fields without FileHash;
+    a file outside the manifest with a FileHash in the log is imported with it."""
+    metadata = json.loads((logs / "lambda" / "run_metadata_two_executions.json").read_text("utf-8"))
+    fields = metadata["statistics_info"]["default_statistics"]["FILE_TRANSFER"]
+    assert fields and all(field["searchKey"] != "FileHash" for field in fields)
+    log = logs / "lambda" / "log_wetag_1745600458735_tree_constructor_512.log"
+    events = json.loads(log.read_text("utf-8"))
+    (event,) = [e for e in events
+                if "TransferType: produced" in e["message"] and "tree_ORTHOMCL1.nexus" in e["message"]]
+    event["message"] = event["message"].replace("tree_ORTHOMCL1.nexus", "tree_NOT_IN_THE_MANIFEST.nexus") \
+        .rstrip("\n") + "\t FileHash: " + "2" * 64 + "\n"
+    log.write_text(json.dumps(events), "utf-8")
+
+    result = importer(provdb, logs / "lambda")
+    assert result.returncode == 0, result.stdout[-3000:] + result.stderr
+    assert query(provdb, "SELECT file_hash_code FROM file WHERE file_name = 'tree_NOT_IN_THE_MANIFEST.nexus'") \
+        == [("2" * 64,)]
