@@ -48,7 +48,7 @@ The CPU time of the activations on the VM (`vm_cpu_time`) comes from the instrum
 `subtree_duration`, `maf_db_creator_duration`, `maf_db_aggregator_duration`) of the EC2 executions. The database has
 a single EC2 configuration:
 
-```
+```text
 provider.csv               2;AWS EC2;aws_ec2
 provider_configuration.csv 6;2;0;1;1024;8192     -> 1 vCPU, 1024 MB of memory, 8192 MB of disk
 ```

@@ -8,7 +8,7 @@ needed: everything runs on the provenance database that the repository distribut
 | Step | Component | What is compared |
 | :--- | :--- | :--- |
 | 1 | Provenance database | The dump of the database in its final state (`database/final_state/`) is restored into a new database. |
-| 2 | Queries | The 15 queries of `database/thesis_queries/` and `database/article_queries/` run again, and each result is compared with the saved output: column names, number of rows and every value (numbers to within 10⁻⁹, as described in [database/thesis_queries/README.md](../database/thesis_queries/README.md); the same rows in another order count as a match, marked `ok*`). |
+| 2 | Queries | The 15 queries of `database/provenance_queries/` and `database/article_queries/` run again, and each result is compared with the saved output: column names, number of rows and every value (numbers to within 10⁻⁹, as described in [database/provenance_queries/README.md](../database/provenance_queries/README.md); the same rows in another order count as a match, marked `ok*`). |
 | 3 | Provenance Exporter | The derivation path of the input file `ORTHOMCL625` in the execution `wetag_1745267033712` is exported as PROV-N and compared, byte by byte, with `database/article_queries/outputs/derivation_path_ORTHOMCL625.provn`. |
 | 4 | Instance generator | The scheduling instance of the two-file input set (Lambda executions 68 to 72 and EC2 execution 124) is generated and compared, byte by byte, with `resources/data/instance_files/phylotreeminer/I002_T7_C5_D18_VM5.txt`. |
 
@@ -36,7 +36,7 @@ fails. It takes about one minute. The output ends like this:
 == 1. Provenance database: denethor_reproduction
 restored from database/final_state/pg_dump_final_state.backup
 workflow executions: 267
-task executions: 23672
+activations: 23672
 files: 1437
 == 2. Queries
 ...
@@ -66,16 +66,16 @@ pg_restore --no-owner --no-privileges -d denethor_reproduction database/final_st
 psql -d denethor_reproduction -c "ANALYZE"
 
 # 2. Run the queries and compare each result with the saved output
-PGDATABASE=denethor_reproduction python3 database/thesis_queries/validate.py \
-    database/thesis_queries database/article_queries
+PGDATABASE=denethor_reproduction python3 database/provenance_queries/validate.py \
+    database/provenance_queries database/article_queries
 
 # 3. Export the derivation path of ORTHOMCL625 and compare it with the saved document
-PYTHONPATH=src python src/export_provenance.py --file ORTHOMCL625 --execution wetag_1745267033712 \
+python src/export_provenance.py --file ORTHOMCL625 --execution wetag_1745267033712 \
     --dsn postgresql:///denethor_reproduction --output ORTHOMCL625.provn
 cmp ORTHOMCL625.provn database/article_queries/outputs/derivation_path_ORTHOMCL625.provn
 
 # 4. Generate the instance of the two-file input set and compare it with the published one
-PYTHONPATH=src python src/generate_instances.py 68-72 124 \
+python src/generate_instances.py 68-72 124 \
     --dsn postgresql:///denethor_reproduction --output-dir out
 cmp out/I002_T7_C5_D18_VM5__fx68-72__vm124.txt \
     resources/data/instance_files/phylotreeminer/I002_T7_C5_D18_VM5.txt

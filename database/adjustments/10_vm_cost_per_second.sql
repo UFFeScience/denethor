@@ -17,7 +17,7 @@
 --   a) stores the costs of the dump in vm_configurations_original_values (vm_id, cost);
 --   b) UPDATE cost = round(price per hour / 3600, 10) in the VMs whose cost differs. Prices per hour:
 --      t2.micro 0.0186; t2.medium 0.0744; t2.xlarge 0.2976; t2.2xlarge 0.5952; m6i.8xlarge 2.4480.
--- cpu_slowdown, storage and bandwidth do not change. No query in thesis_queries/ reads
+-- cpu_slowdown, storage and bandwidth do not change. No query in provenance_queries/ reads
 -- vm_configurations.
 -- Idempotent: (a) only inserts what has not been stored yet; (b) only touches rows whose cost differs
 -- from the target.

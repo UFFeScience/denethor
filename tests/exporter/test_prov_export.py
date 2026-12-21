@@ -58,9 +58,9 @@ def test_dot_has_one_edge_per_relation(seeded, load):
 
 
 def test_full_scope_has_the_rows_of_query_q5(seeded, load, repo_root):
-    """The ``full`` scope of a file is the derivation path of query Q5 (database/thesis_queries/sql)."""
+    """The ``full`` scope of a file is the derivation path of query Q5 (database/provenance_queries/sql)."""
     model = _derivation(load, seeded.complete, "ORTHOMCL1", scope="full")
-    sql = (repo_root / "database/thesis_queries/sql/Q05_derivation_path.sql").read_text("utf-8")
+    sql = (repo_root / "database/provenance_queries/sql/Q05_derivation_path.sql").read_text("utf-8")
     sql = sql.replace("'wetag_1745267033712'", f"'{seeded.complete}'").replace("'ORTHOMCL625'", "'ORTHOMCL1'")
     connection = psycopg2.connect(seeded.dsn)
     try:

@@ -1,6 +1,9 @@
 # ClustalW 2.1
 
-The `tree_constructor` activity of the example workflow aligns the sequences of each input file with ClustalW 2.1 (through Biopython's `ClustalwCommandline`) before it builds the tree. The binaries are kept here so that the workflow runs without installing ClustalW: the Linux one goes into the `base_layer` of the Lambda functions and is used directly on EC2 and locally.
+The `tree_constructor` activity of the example workflow aligns the sequences of each input file with ClustalW 2.1
+(through Biopython's `ClustalwCommandline`) before it builds the tree. The binaries are kept here so that the
+workflow runs without installing ClustalW: the Linux one goes into the `base_layer` of the Lambda functions and is
+used directly on EC2 and locally.
 
 | Folder | Files | Origin |
 | --- | --- | --- |
@@ -18,8 +21,14 @@ f96ab9536613827b454d371abde0fcc7185f40c5ecc9274a12ee9cfa19116ec7  clustalw-2.1-w
 
 ## License
 
-ClustalW is Copyright (c) 2007 Des Higgins, Julie Thompson and Toby Gibson, and is distributed under the GNU Lesser General Public License, version 3 or later (the source distribution `clustalw-2.1.tar.gz` ships the license as `COPYING` and `COPYING.LESSER`; Debian records the relicensing to LGPL-3+ in its package 2.1+lgpl-1). The binary archives carry no license file, so the two texts are included here: [`COPYING.LESSER`](COPYING.LESSER) (LGPL 3) and [`COPYING`](COPYING) (GPL 3, on which the LGPL is built).
+ClustalW is Copyright (c) 2007 Des Higgins, Julie Thompson and Toby Gibson, and is distributed under the GNU Lesser
+General Public License, version 3 or later (the source distribution `clustalw-2.1.tar.gz` ships the license as
+`COPYING` and `COPYING.LESSER`; Debian records the relicensing to LGPL-3+ in its package 2.1+lgpl-1). The binary
+archives carry no license file, so the two texts are included here: [`COPYING.LESSER`](COPYING.LESSER) (LGPL 3) and
+[`COPYING`](COPYING) (GPL 3, on which the LGPL is built).
 
-ClustalW is a separate program, called as an external executable; it is not part of Denethor's code. Its source code is available from the ClustalW site (<http://www.clustal.org/clustal2/>).
+ClustalW is a separate program, called as an external executable; it is not part of Denethor's code. Its source code
+is available from the ClustalW site (<http://www.clustal.org/clustal2/>).
 
-Reference: Larkin M. A. et al. Clustal W and Clustal X version 2.0. *Bioinformatics* 23(21):2947-2948, 2007. doi:10.1093/bioinformatics/btm404.
+Reference: Larkin M. A. et al. Clustal W and Clustal X version 2.0. *Bioinformatics* 23(21):2947-2948, 2007.
+doi:10.1093/bioinformatics/btm404.

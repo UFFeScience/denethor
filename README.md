@@ -19,6 +19,7 @@ Denethor is developed by the [UFF eScience group](https://github.com/UFFeScience
 | Export provenance as W3C PROV | [Exporting provenance](#exporting-provenance-as-w3c-prov) |
 | Generate scheduling instances | [Generating scheduling instances](#generating-scheduling-instances), [instance file format](docs/instance_file_format.md) |
 | Cite Denethor | [Citation](#citation) |
+| See what changed since V1.0 | [CHANGELOG.md](CHANGELOG.md) |
 
 ---
 
@@ -26,13 +27,14 @@ Denethor is developed by the [UFF eScience group](https://github.com/UFFeScience
 
 - [Overview](#overview)
 - [Key features](#key-features)
+- [Terms](#terms)
 - [The example workflow](#the-example-workflow)
 - [Repository structure](#repository-structure)
 - [Requirements](#requirements)
 - [Installation](#installation)
-- [Configuration](#configuration)
 - [Quick start: run the workflow locally](#quick-start-run-the-workflow-locally)
 - [Reproducing the published results](#reproducing-the-published-results)
+- [Configuration](#configuration)
 - [Running on AWS Lambda](#running-on-aws-lambda)
 - [Running on Amazon EC2](#running-on-amazon-ec2)
 - [Capturing provenance](#capturing-provenance)
@@ -43,6 +45,7 @@ Denethor is developed by the [UFF eScience group](https://github.com/UFFeScience
 - [Tests](#tests)
 - [Further documentation](#further-documentation)
 - [Known limitations](#known-limitations)
+- [Support](#support)
 - [Academic context](#academic-context)
 - [Citation](#citation)
 - [License](#license)
@@ -78,7 +81,7 @@ flowchart LR
     INST --> VAL["Validator"]
 ```
 
-The repository deliberately keeps related parts together, because each one feeds the next (see [docs/repository_domains.md](docs/repository_domains.md)):
+The repository deliberately keeps related parts together, because each one feeds the next:
 
 | Part | Purpose | Main paths |
 | --- | --- | --- |
@@ -99,9 +102,24 @@ The repository deliberately keeps related parts together, because each one feeds
 - **Instance generation** from the workflow executions recorded in the database.
 - **Deployment scripts** for the IAM role, Lambda layers and functions (one per memory configuration) and EC2 instances.
 
+## Terms
+
+The article that describes this release names the parts of Denethor by their role in the architecture; this repository and its database use the names below. In this release those parts are library modules and scripts, not separate services.
+
+| In this repository | In the article | In the database and the code |
+| --- | --- | --- |
+| **Activity:** a step of the workflow | task; activity | `workflow_activity`; `activities` in `conf/workflow_spec.json` |
+| **Activation:** one execution of an activity (on AWS Lambda, one function invocation) | activation | `service_execution` (`se_id`) |
+| **Workflow execution:** one run of the whole workflow, for one input set and one memory size | workflow execution | `workflow_execution` (`we_id`, execution tag `wetag_<ms>`) |
+| **Task**, in scheduling instances only: an activity with its input and output files, a node of the DAG | not used in this sense | view `vw_task` |
+| **Provider configuration:** the memory, vCPU, timeout and storage an activation runs with | Function Catalog | `provider_configuration`; `providers` in `conf/workflow_spec.json`; view `vw_function_catalog` |
+| **Run scripts and workflow executor** | Broker | `src/run_on_aws_lambda.py`, `src/run_on_aws_ec2.py`, `src/run_locally.py`, `src/denethor/executor/` |
+| **Views and evaluation queries** | API | `database/maintenance/database_views.sql`, `database/provenance_queries/` |
+| **Example workflow** | PhyloTreeMiner | `src/lambda/`; `resources/data/instance_files/phylotreeminer/` |
+
 ## The example workflow
 
-The bundled workflow builds phylogenetic trees from protein sequences and mines them for shared subtrees. It has four activities, chained through named runtime parameters (`input_files → tree_files → subtree_files → intermediate_mafdb_files → final_mafdb_file`):
+The bundled workflow is PhyloTreeMiner ([Moraes et al., 2025](https://doi.org/10.5753/jidm.2025.4361)): it builds phylogenetic trees from protein sequences and mines them for shared subtrees. Here it has four activities, chained through named runtime parameters (`input_files → tree_files → subtree_files → intermediate_mafdb_files → final_mafdb_file`):
 
 | # | Activity | What it does | Strategy |
 | --- | --- | --- | --- |
@@ -118,7 +136,7 @@ The bundled workflow builds phylogenetic trees from protein sequences and mines 
 denethor/
 ├── conf/                        # Workflow specification and environment configuration
 ├── database/                    # Schema, maintenance and adjustment scripts, database dumps, evaluation queries
-├── docs/                        # Detailed guides (AWS setup, Lambda, instance file format, …) and the schema diagram
+├── docs/                        # Detailed guides (reproduction, Lambda deployment, instance file format, …) and the schema diagram
 ├── resources/
 │   ├── data/
 │   │   ├── full_dataset/        # 201 protein FASTA files (workflow input)
@@ -141,7 +159,7 @@ denethor/
 │   │   ├── instance_generator/  # Scheduling instances from the provenance database
 │   │   ├── monitor/             # Execution monitoring
 │   │   └── utils/               # AWS, file and general helpers, workflow specification reader
-│   ├── lambda/                  # Activity handlers of the example workflow (+ JSON test events)
+│   ├── lambda/                  # Activity handlers of the example workflow
 │   ├── file_metrics/            # S3 transfer-time measurement utility
 │   ├── run_on_aws_lambda.py
 │   ├── run_on_aws_ec2.py
@@ -150,18 +168,21 @@ denethor/
 │   ├── export_provenance.py
 │   └── generate_instances.py
 ├── tests/                       # Test suite (pytest)
+├── CHANGELOG.md                 # What changed in each release
+├── CITATION.cff                 # How to cite Denethor
+├── LICENSE                      # GNU General Public License, version 3
 ├── requirements.txt             # Dependencies for the orchestrating machine
 └── requirements_aws.txt         # Minimal set packaged into the Lambda base layer
 ```
 
-> **Repository size:** the working tree is about 3.7 GB, almost all of it execution logs under `resources/logs/`. Clone with `--depth 1` to skip the history.
+> **Repository size:** the working tree is about 3.7 GB, of which 3.5 GB are the execution logs under `resources/logs/`. `--depth 1` skips the history but still downloads them; [Installation](#installation) shows how to clone without that folder.
 
 ## Requirements
 
 - **Operating system:** Linux. The scripts were written on Ubuntu 22.04; EC2 instances use Amazon Linux. A ClustalW binary for Windows is also included.
 - **Python 3.10.** The Lambda functions use the `python3.10` runtime, the published Lambda executions ran on it, and the pinned Biopython 1.81 targets it. The EC2 scripts (`scripts/aws/ec2/`) install Python 3.11 on the instance instead: Amazon Linux 2023 does not package Python 3.10 (its system Python is 3.9, and it packages 3.11 to 3.14).
 - **ClustalW 2.1:** bundled in `resources/libs/`.
-- **Python packages** (`requirements.txt`): Biopython 1.81, DendroPy 4.6.1, boto3, SQLAlchemy, psycopg2, paramiko, python-dotenv, prov (with its XML support) and pytest.
+- **Python packages** (`requirements.txt`): Biopython 1.81, DendroPy 4.6.1, boto3, SQLAlchemy, psycopg2, paramiko, python-dotenv, prov (with its XML support) and pytest. Only the first two are pinned. This release was tested with boto3 1.34.156, SQLAlchemy 2.0.32, psycopg2 2.9.9, paramiko 3.5.1, python-dotenv 1.0.1, prov 3.2.3 (with lxml 5.3.0) and pytest 9.2.0, on Python 3.10.12 and PostgreSQL 16.16.
 - **For cloud runs:** an AWS account and the AWS CLI v2, with access to S3, Lambda, CloudWatch Logs and IAM (EC2 optional).
 - **For provenance:** a PostgreSQL server. Restoring the published database dumps requires PostgreSQL 16 or newer.
 
@@ -179,6 +200,79 @@ chmod +x resources/libs/clustalw-2.1-linux/clustalw2
 ```
 
 Note: `psycopg2` is compiled from source. If the install fails, either install the PostgreSQL headers (`sudo apt-get install libpq-dev python3-dev`) or install `psycopg2-binary` instead.
+
+**Cloning without the logs.** The 3.5 GB of `resources/logs/` are needed only to import the archived runs again (`src/import_provenance.py --offline`, `scripts/verify_import_from_logs.sh`) and to repeat the input sets of an archived run (`--inputs-from resources/logs/...`). The tests, `scripts/reproduce.sh`, local runs, the provenance exporter and the instance generator do not read them. To leave the folder out, which gives a working tree of about 170 MB, replace the first two commands above by:
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/UFFeScience/denethor.git
+cd denethor
+git sparse-checkout set --no-cone '/*' '!/resources/logs/'
+```
+
+This was tested with git 2.34. Keep `--no-cone`: git 2.34 does not have the option and stores it as one more pattern, which does no harm, and the versions in which cone mode is the default need it for these two patterns. To download the logs later, run `git sparse-checkout disable`.
+
+## Quick start: run the workflow locally
+
+No AWS account or database is needed for a local run.
+
+1. Install the project as described in [Installation](#installation).
+2. From the repository root, print the plan of a run without executing anything:
+
+   ```bash
+   python src/run_locally.py --dry-run
+   ```
+
+3. Run it (by default, one execution on the first 2 input files, with 1024 MB):
+
+   ```bash
+   python src/run_locally.py
+   ```
+
+   To repeat the input sets of an earlier run, give its run metadata file (this one is an archived run, so it needs `resources/logs/`):
+
+   ```bash
+   python src/run_locally.py --inputs-from resources/logs/aws_lambda/run_metadata_2025-06-06T16_28_00UTC.json
+   ```
+
+   To choose the input files yourself, name them:
+
+   ```bash
+   python src/run_locally.py --inputs ORTHOMCL1,ORTHOMCL256
+   ```
+
+   The options are described in [6. Run the workflow](#6-run-the-workflow).
+
+**Outputs:**
+
+| Location | Content |
+| --- | --- |
+| `.tmp/tree`, `.tmp/subtree`, `.tmp/mafdb` | Trees, subtrees and MAF databases |
+| `resources/logs/local/log_wetag_<ms>_<activity>.log` | Structured log of each activity |
+| `resources/logs/local/run_metadata_<timestamp>.json` | Parameters, runtime data and errors of every execution in the run |
+
+Each workflow execution gets an execution tag `wetag_<start-time-in-ms>`, which links its logs, metadata and provenance records. Git ignores `.tmp/` and what a run adds to `resources/logs/local/`.
+
+A local run is not imported into the provenance database ([Known limitations](#known-limitations)). To see provenance, queries and scheduling instances without an AWS account, go on to [Reproducing the published results](#reproducing-the-published-results), which uses the database of the published executions. To capture the provenance of your own runs, see [Running on AWS Lambda](#running-on-aws-lambda) or [Running on Amazon EC2](#running-on-amazon-ec2), and then [Capturing provenance](#capturing-provenance).
+
+## Reproducing the published results
+
+The provenance database of the published evaluation is in `database/final_state/`: 267 workflow executions of the example workflow on AWS Lambda and Amazon EC2, 259 of them with activations (23,672 in all). One command restores it and checks the results against it, with no AWS account:
+
+```bash
+scripts/reproduce.sh
+```
+
+The script (1) restores the database into a new one, (2) runs the 15 queries of `database/provenance_queries/` and `database/article_queries/` and compares each result with its saved output, (3) exports the derivation path of an input file as PROV-N and compares it with the saved document, and (4) generates a scheduling instance and compares it with the published one. It needs PostgreSQL 16 or newer and the [installation](#installation) above, and takes about one minute. [docs/reproducing.md](docs/reproducing.md) gives the options, the expected output and the same steps by hand.
+
+The queries, their outputs and timings are described in [database/provenance_queries/README.md](database/provenance_queries/README.md) and [database/article_queries/README.md](database/article_queries/README.md); the database, its execution groups and the CSV export in [database/README.md](database/README.md).
+
+**Measured and estimated durations.** Part of the durations in the final state are estimates, set by the rules that [database/adjustments/README.md](database/adjustments/README.md) describes in the sections "The subtree cache in `maf_database_creator`" and "The transfer in EC2 executions":
+
+- the input transfer of `maf_database_creator` on AWS Lambda, recorded as zero because the subtrees were packaged with the function, is the mean download time of the size range of each file in `file_metrics`, added to the transfer, the duration and the billed duration of the activation (before the dump in execution groups 1 to 3, by adjustment 02 in group 4);
+- the transfers of the 38 executions on Amazon EC2, which read and wrote the disk of the instance, are the mean of the same file and transfer type in the Lambda executions, added to the duration of each activation (adjustment 06);
+- `workflow_execution.duration` of the 228 executions of groups 1 to 4 is the measured wall-clock time plus these additions (adjustment 05).
+
+The other durations are as measured, and the measured values of what the adjustments change are kept in the dump of 2025-06-29 (for groups 1 to 3, in `service_execution.original_values`). The difference can be large: `tree_constructor` on EC2 has a mean duration of 268.79 ms, of which 144.07 ms without transfers, and query Q7 gives 5,852.6 s for the EC2 execution with n = 100 (`we_id` 302), whose measured wall-clock time was 151.5 s.
 
 ## Configuration
 
@@ -281,67 +375,6 @@ AMI_DESCRIPTION="Denethor AMI"
 
 `scripts/aws/load_env_vars.sh` checks that all of these are set before any AWS script runs.
 
-## Quick start: run the workflow locally
-
-No AWS account or database is needed for a local run.
-
-1. Install the project as described in [Installation](#installation).
-2. From the repository root, print the plan of a run without executing anything:
-
-   ```bash
-   python src/run_locally.py --dry-run
-   ```
-
-3. Run it (by default, one execution on the first 2 input files, with 1024 MB):
-
-   ```bash
-   python src/run_locally.py
-   ```
-
-   To repeat the input sets of an earlier run, give its run metadata file:
-
-   ```bash
-   python src/run_locally.py --inputs-from resources/logs/aws_lambda/run_metadata_2025-06-06T16_28_00UTC.json
-   ```
-
-   To choose the input files yourself, name them:
-
-   ```bash
-   python src/run_locally.py --inputs ORTHOMCL1,ORTHOMCL256
-   ```
-
-   The options are described in [6. Run the workflow](#6-run-the-workflow).
-
-**Outputs:**
-
-| Location | Content |
-| --- | --- |
-| `.tmp/tree`, `.tmp/subtree`, `.tmp/mafdb` | Trees, subtrees and MAF databases |
-| `resources/logs/local/log_wetag_<ms>_<activity>.log` | Structured log of each activity |
-| `resources/logs/local/run_metadata_<timestamp>.json` | Parameters, runtime data and errors of every execution in the run |
-
-Each workflow execution gets an execution tag `wetag_<start-time-in-ms>`, which links its logs, metadata and provenance records.
-
-## Reproducing the published results
-
-The provenance database of the published evaluation is in `database/final_state/`: 267 workflow executions of the example workflow on AWS Lambda and Amazon EC2, 259 of them with activations (23,672 in all). One command restores it and checks the results against it, with no AWS account:
-
-```bash
-scripts/reproduce.sh
-```
-
-The script (1) restores the database into a new one, (2) runs the 15 queries of `database/thesis_queries/` and `database/article_queries/` and compares each result with its saved output, (3) exports the derivation path of an input file as PROV-N and compares it with the saved document, and (4) generates a scheduling instance and compares it with the published one. It needs PostgreSQL 16 or newer and the [installation](#installation) above, and takes about one minute. [docs/reproducing.md](docs/reproducing.md) gives the options, the expected output and the same steps by hand.
-
-The queries, their outputs and timings are described in [database/thesis_queries/README.md](database/thesis_queries/README.md) and [database/article_queries/README.md](database/article_queries/README.md); the database, its execution groups and the CSV export in [database/README.md](database/README.md).
-
-**Measured and estimated durations.** Part of the durations in the final state are estimates, set by the rules that [database/adjustments/README.md](database/adjustments/README.md) describes in the sections "The subtree cache in `maf_database_creator`" and "The transfer in EC2 executions":
-
-- the input transfer of `maf_database_creator` on AWS Lambda, recorded as zero because the subtrees were packaged with the function, is the mean download time of the size range of each file in `file_metrics`, added to the transfer, the duration and the billed duration of the activation (before the dump in execution groups 1 to 3, by adjustment 02 in group 4);
-- the transfers of the 38 executions on Amazon EC2, which read and wrote the disk of the instance, are the mean of the same file and transfer type in the Lambda executions, added to the duration of each activation (adjustment 06);
-- `workflow_execution.duration` of the 228 executions of groups 1 to 4 is the measured wall-clock time plus these additions (adjustment 05).
-
-The other durations are as measured, and the measured values of what the adjustments change are kept in the dump of 2025-06-29 (for groups 1 to 3, in `service_execution.original_values`). The difference can be large: `tree_constructor` on EC2 has a mean duration of 268.79 ms, of which 144.07 ms without transfers, and query Q7 gives 5,852.6 s for the EC2 execution with n = 100 (`we_id` 302), whose measured wall-clock time was 151.5 s.
-
 ## Running on AWS Lambda
 
 ### 1. Configure the AWS CLI
@@ -351,7 +384,7 @@ aws configure          # the project uses sa-east-1 by default
 aws sts get-caller-identity
 ```
 
-See [docs/1_aws_setup.md](docs/1_aws_setup.md) for installing the CLI and checking your account.
+To install the AWS CLI, follow the [AWS guide](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html). The second command returns your `UserId`, `Account` and `Arn` when the credentials work.
 
 ### 2. Create the bucket and upload the input data
 
@@ -558,7 +591,7 @@ erDiagram
 | `statistics`, `execution_statistics` | Custom statistics and their values |
 | `vm_configurations`, `bucket_ranges` | VM types (slowdown, cost, storage, bandwidth) and S3 pricing tiers |
 
-Useful extras: the views `vw_task` (the distinct tasks, activity + inputs + outputs, used for instance generation), `vw_service_execution_task` and `vw_service_execution_files_agg`, on which the two are built, `vw_file_type`, `vw_function_catalog`, `vw_file` and `vw_execution_file_detail` (one row per activation, file and transfer type, read by the derivation-path query); the procedure `CALL delete_execution_data('wetag_…')`, which deletes one execution's data; and the evaluation queries in `database/thesis_queries/` and `database/article_queries/`. `database/schema.sql` is the complete schema of the published database (14 tables, 7 views and the procedure `delete_execution_data`): besides the tables above, it has `file_original_values`, with the size of the input files as the functions read them, and `file_metrics`.
+Useful extras: the views `vw_task` (the distinct tasks, activity + inputs + outputs, used for instance generation), `vw_service_execution_task` and `vw_service_execution_files_agg`, on which the two are built, `vw_file_type`, `vw_function_catalog`, `vw_file` and `vw_execution_file_detail` (one row per activation, file and transfer type, read by the derivation-path query); the procedure `CALL delete_execution_data('wetag_…')`, which deletes one execution's data; and the evaluation queries in `database/provenance_queries/` and `database/article_queries/`. `database/schema.sql` is the complete schema of the published database (14 tables, 7 views and the procedure `delete_execution_data`): besides the tables above, it has `file_original_values`, with the size of the input files as the functions read them, and `file_metrics`.
 
 The diagram of that schema, with every table, column and key and the seven views, is in [docs/schema/denethor_schema_v1.1.pdf](docs/schema/denethor_schema_v1.1.pdf). Its TikZ source, `docs/schema/denethor_schema_v1.1.tex`, is generated from `database/schema.sql` by `docs/schema/generate_schema_tikz.py`, which also checks an existing source against the schema (`--check`).
 
@@ -568,13 +601,13 @@ The diagram of that schema, with every table, column and key and the seven views
 
 ```bash
 # Derivation path of a file in one execution (forward by default; --direction backward for its origin)
-PYTHONPATH=src python src/export_provenance.py --file ORTHOMCL625 --execution 140
+python src/export_provenance.py --file ORTHOMCL625 --execution 140
 
 # One activation, with what it used and produced
-PYTHONPATH=src python src/export_provenance.py --activation <se_id> --format json
+python src/export_provenance.py --activation <se_id> --format json
 
 # A whole workflow execution (we_id or execution tag), as an SVG graph
-PYTHONPATH=src python src/export_provenance.py --execution wetag_1745267033712 --format svg -o execution.svg
+python src/export_provenance.py --execution wetag_1745267033712 --format svg -o execution.svg
 ```
 
 | Option | Meaning |
@@ -608,10 +641,10 @@ Times are in seconds, sizes in bytes and costs in USD. The full specification is
 
 ```bash
 # List the input sets and their executions, write nothing
-PYTHONPATH=src python src/generate_instances.py 68-134 --list
+python src/generate_instances.py 68-134 --list
 
 # One instance: Lambda executions 68 to 72 (128 to 2048 MB) and EC2 execution 124
-PYTHONPATH=src python src/generate_instances.py 68-72 124 --output-dir resources/data/instance_files
+python src/generate_instances.py 68-72 124 --output-dir resources/data/instance_files
 ```
 
 The generator does not use an execution whose `workflow_execution.info` is set: a failed execution, or one of the 15 test executions marked by `database/adjustments/08`. Given alone, such an execution stops the generator with an error; inside a range it is left out and listed on the error output. The WE_IDs are optional when `--validate` is given ([Validation](#validation)).
@@ -626,7 +659,7 @@ Find the IDs of the executions to combine (`we_id` in `workflow_execution`) with
 | `--gb-second-price`, `--request-price` | Function prices (defaults: USD 0.0000166667 per GB-second and USD 0.0000002 per request) |
 | `--dsn` | SQLAlchemy URL of the database (default: the `.env` file) |
 
-`resources/data/instance_files/phylotreeminer/` holds the 38 instances of the published executions, with a manifest (`instances.csv`) that gives, for each one, the executions it comes from and its SHA-256. The thesis uses 42 instances: these 38, measured, and four larger ones (`I125_T376`, `I150_T451`, `I175_T526` and `I201_T604`), extrapolated from these executions and not in this repository. The files `I060` to `I100` replace the ones of release V1.0, which were generated from the database with the duplicated rows of `execution_file` and were inconsistent ([phylotreeminer/README.md](resources/data/instance_files/phylotreeminer/README.md)). The earlier instance sets, removed from this release, remain in tag V1.0, under `resources/data/instance_files/`.
+`resources/data/instance_files/phylotreeminer/` holds the 38 instances of the published executions, with a manifest (`instances.csv`) that gives, for each one, the executions it comes from and its SHA-256. The thesis uses 42 instances: these 38, measured, and four larger ones (`I125_T376`, `I150_T451`, `I175_T526` and `I201_T604`), extrapolated from these executions and not in this repository. The files `I060` to `I100` replace the ones of release V1.0, which were generated from the database with the duplicated rows of `execution_file` and were inconsistent ([phylotreeminer/README.md](resources/data/instance_files/phylotreeminer/README.md)).
 
 ### Validation
 
@@ -657,7 +690,7 @@ The repository includes the raw data of the experiments run with Denethor, so th
 - `database/backup_29-06-2025/`: the PostgreSQL dump of the provenance database as recorded, and the CSV export of its tables.
 - `database/adjustments/`: the scripts that take the restored dump to the final state of the database (01 to 12), each with what it changes, why, the expected result and how to undo it.
 - `database/final_state/`: the dump of the database in that final state, the one the evaluation queries read.
-- `database/thesis_queries/`: the 14 evaluation queries of the thesis (Q1 to Q12, Q10a and the count of custom statistics), their outputs, their timings and the script that checks them.
+- `database/provenance_queries/`: the 14 evaluation queries of the thesis (Q1 to Q12, Q10a and the count of custom statistics), their outputs, their timings and the script that checks them.
 - `database/article_queries/`: the query of the duration and cost of `tree_constructor` and the PROV-N document of the derivation path of `ORTHOMCL625`.
 - `resources/data/instance_files/phylotreeminer/`: the 38 scheduling instances of those executions.
 
@@ -667,23 +700,24 @@ The repository includes the raw data of the experiments run with Denethor, so th
 python -m pytest
 ```
 
-The tests cover the provenance exporter, its command-line script, the provenance importer (offline, from short logs cut from the archived ones, including the import of failed executions), the execution plan, the execution monitor and the run entry points (with fake activities), the instance generator and its validator, and the reader of the workflow specification, and run in about three minutes. They make no request to AWS. The tests that need a database start a scratch PostgreSQL server in a temporary folder, so `initdb` and `pg_ctl` must be installed (set `DENETHOR_TEST_PG_BIN` to their folder if they are not found); without them, those tests are skipped.
+The tests cover the provenance exporter and its command-line script; the provenance importer (offline, from short logs cut from the archived ones: both layouts of the metadata, failed executions, the values written and a second import that writes nothing); the SHA-256 of the files, from the activation to the database, with the manifest `database/file_hashes.csv` and adjustment 03; the procedure `delete_execution_data`; the execution plan, the input selection, the execution monitor and the run entry points (with fake activities); the Lambda client of the run scripts, with a handler that answers in place of AWS; the instance generator and its validator; the reader of the workflow specification; and the guards that keep the tests and the import of any module from calling AWS. They run in about three minutes and make no request to AWS. The tests that need a database start a scratch PostgreSQL server in a temporary folder, so `initdb` and `pg_ctl` must be installed (set `DENETHOR_TEST_PG_BIN` to their folder if they are not found); without them, those tests are skipped.
 
 ## Further documentation
 
 | Document | Content |
 | --- | --- |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each release, and the names that changed since V1.0 |
 | [database/README.md](database/README.md) | The provenance database: dumps, CSV export, execution groups, duplicated rows |
 | [database/adjustments/README.md](database/adjustments/README.md) | The adjustment scripts, their order and how to undo them |
-| [database/thesis_queries/README.md](database/thesis_queries/README.md) | The evaluation queries, their outputs and timings |
+| [database/provenance_queries/README.md](database/provenance_queries/README.md) | The evaluation queries, their outputs and timings |
 | [database/article_queries/README.md](database/article_queries/README.md) | The query and the provenance document of the article |
+| [docs/schema/denethor_schema_v1.1.pdf](docs/schema/denethor_schema_v1.1.pdf) | Diagram of the schema of the published database |
 | [docs/reproducing.md](docs/reproducing.md) | Reproducing the published results without an AWS account, step by step |
-| [docs/1_aws_setup.md](docs/1_aws_setup.md) | Installing the AWS CLI and checking your account |
-| [docs/2_aws_bucket.md](docs/2_aws_bucket.md) | Creating the S3 bucket and uploading the dataset |
-| [docs/3_aws_lambda.md](docs/3_aws_lambda.md) | What the deployment scripts create: IAM role, layers and functions |
+| [docs/aws_lambda.md](docs/aws_lambda.md) | What the deployment scripts create on AWS Lambda: IAM role, layers and functions |
 | [docs/instance_file_format.md](docs/instance_file_format.md) | Instance file format, field by field |
 | [docs/vm_pricing_note.md](docs/vm_pricing_note.md) | The VM panel of the instances and its prices |
-| [docs/repository_domains.md](docs/repository_domains.md) | The parts of the repository and how they relate |
+| [resources/data/instance_files/phylotreeminer/README.md](resources/data/instance_files/phylotreeminer/README.md) | The 38 published scheduling instances and their manifest |
+| [resources/libs/README.md](resources/libs/README.md) | The ClustalW binaries, their origin and license |
 
 ## Known limitations
 
@@ -692,6 +726,11 @@ The tests cover the provenance exporter, its command-line script, the provenance
 - Provenance import supports the `aws_lambda` and `aws_ec2` providers; local runs produce logs and metadata but are not imported.
 - On Lambda, the run scripts wait up to 960 s for the response of each activation (`READ_TIMEOUT_S` in `src/denethor/executor/invoker_lambda.py`, the `read_timeout` of the boto3 client), longer than the timeout of any function, which Lambda limits to 900 s: an activation that reaches the timeout of its function ends with the Lambda error `Task timed out`, and the execution is recorded as failed. The client sends each request once (`total_max_attempts=1` in the same file), so a throttled request or a connection error also ends the execution as failed, and no activation is invoked twice. The published executions ran before this change; their longest activation took 91.7 s, less than the wait of the client then.
 - The Lambda functions use the `python3.10` runtime, on which the published executions ran. AWS deprecated it on 31 October 2026 and will block the creation of new functions with it; a new deployment needs a later runtime, which this release has not been tested on.
+- This release was validated without AWS. The published executions ran with earlier code, and two changes that affect cloud runs were exercised only on a local machine: the capture of `FileHash` by the handlers, in the tests in EC2 mode, where the handlers run in the test process; and the Lambda client of the run scripts (the 960 s wait and the single attempt), with a handler that answers in place of AWS.
+
+## Support
+
+Questions and bug reports: please open an issue at <https://github.com/UFFeScience/denethor/issues>.
 
 ## Academic context
 

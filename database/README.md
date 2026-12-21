@@ -3,7 +3,7 @@
 The PostgreSQL dump of **2025-06-29** is the primary source of all the workflow executions measured by Denethor
 (AWS Lambda and AWS EC2). The database in its final state is that dump restored plus adjustments 01, 02, 03, 05, 06,
 07, 08, 09, 10, 11 and 12 of `adjustments/` and the procedure of `maintenance/database_procs.sql`; `final_state/`
-holds the dump of the database in that state, and `thesis_queries/`, the queries made on it. The CSV files of
+holds the dump of the database in that state, and `provenance_queries/`, the queries made on it. The CSV files of
 `backup_29-06-2025/` are the export of the tables of the dump; the published scheduling instances were first
 generated from them.
 
@@ -16,7 +16,7 @@ In this folder:
 | `backup_29-06-2025/` | The binary dump and the export of the tables as CSV (table below). |
 | `adjustments/` | The scripts that take the restored database to the final state, with their own `README.md`: what each one does, why it exists, the expected result and how to undo it. |
 | `final_state/` | `pg_dump_final_state.backup`: binary dump (`pg_restore`) of the database in the final state, produced with `pg_dump` 16 and `PGTZ=UTC`: `pg_dump` writes the `timestamp with time zone` columns (`start_time` and `end_time` of `workflow_execution` and `service_execution`) in the time zone of its session, so a dump made in another time zone has the same content in other bytes. `maintenance/dump_final_state.sh` produces it again in this way, after SQL that changes the final state. It has the 14 tables, the 7 views, the 11 sequences and the procedure `delete_execution_data` of `schema.sql`; every file has its SHA-256, and `file.file_hash_code` is `NOT NULL` (adjustment 03). Restoring the dump of 2025-06-29, applying the adjustments and loading `maintenance/database_procs.sql` leads to the same content, up to floating-point rounding (relative difference below 10⁻¹³), the application time recorded in `file_original_values` and the last values of three sequences (`execution_file_ef_id_seq`, `execution_statistics_es_id_seq` and `service_execution_se_id_seq`), which differ. |
-| `thesis_queries/` | Queries Q1 to Q12, Q10a and the count of the custom statistics: SQL, outputs, query timings and a script that checks them, with their own `README.md`. |
+| `provenance_queries/` | Queries Q1 to Q12, Q10a and the count of the custom statistics: SQL, outputs, query timings and a script that checks them, with their own `README.md`. |
 | `maintenance/` | Creation DDL (`database_creation.sql`), views (`database_views.sql`), procedures (`database_procs.sql`), table copy (`database_backup.sql`), the restoration of the transfer of `maf_database_creator` in execution groups 1 to 3 (`update_ef_transfer_duration.sql`, with the rollback), which the dump already contains, and the script that produces the dump of `final_state/` again (`dump_final_state.sh`). |
 | `migration_2025-06-30/` | Queries and outputs of the validation of the migration of the database from RDS to the current PostgreSQL, with their own `README.md`. |
 | `file_hashes.csv` | The manifest of the SHA-256 of the 1,437 files of the database (`file_name;file_path;sha256`, in the order of the rows of adjustment 03, which is that of `file_id` except for four files): the values of adjustment 03, written with it by `adjustments/03_generate_file_hash_code.py`. The provenance import reads it for the logs written before release 1.1, whose transfer records have no `FileHash`. |

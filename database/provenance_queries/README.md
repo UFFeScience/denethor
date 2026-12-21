@@ -1,4 +1,4 @@
-# Thesis queries: SQL, outputs and timings
+# Provenance queries: SQL, outputs and timings
 
 Queries Q1 to Q12 on the Provenance Database, the support query Q10a and the count of the custom statistics, with
 the output of each one and the measured query timings.

@@ -1,22 +1,23 @@
 -- ====================================================================================================
--- Mean duration and cost of the tree_constructor task executions in each execution environment
+-- Mean duration and cost of the tree_constructor activations in each execution environment
 -- ----------------------------------------------------------------------------------------------------
 -- Purpose:     Estimate, for each provider configuration, the mean duration of a tree_constructor
---              task execution and, on AWS Lambda, what one million such executions cost.
+--              activation and, on AWS Lambda, what one million of them cost.
 --
--- Description: Query Q4 of ../../thesis_queries/sql/ without the vCPU column and the total row, plus a
---              cost column. The cost of an execution is its duration in seconds times the memory in GB
---              times the AWS Lambda price per GB-second (USD 0.0000166667), plus the price of the
---              request (USD 0.0000002). The AWS EC2 row has no cost: the memory size is recorded only
---              for AWS Lambda executions, and a VM is billed by the time it stays allocated, not by
---              execution. The ORDER BY clause is the only addition to the listing in the article.
+-- Description: Query Q4 of ../../provenance_queries/sql/ without the vCPU column and the total row,
+--              plus a cost column. The cost of an execution is its duration in seconds times the
+--              memory in GB times the AWS Lambda price per GB-second (USD 0.0000166667), plus the
+--              price of the request (USD 0.0000002). The AWS EC2 row has no cost: the memory size is
+--              recorded only for AWS Lambda executions, and a VM is billed by the time it stays
+--              allocated, not by execution. The ORDER BY clause is the only addition to the listing in
+--              the article.
 -- ----------------------------------------------------------------------------------------------------
--- Scope:       Executions with we_id 68 to 302, on AWS Lambda and AWS EC2, with task executions started
+-- Scope:       Executions with we_id 68 to 302, on AWS Lambda and AWS EC2, with activations started
 --              in the three months before the last one recorded (2025-03-09 to 2025-06-09, a window
 --              that holds them all). 228 workflow executions in total.
 -- ==== SQL ===========================================================================================
 SELECT p.provider_name, pc.memory_mb,
-       COUNT(*)         AS task_executions,
+       COUNT(*)         AS activations,
        AVG(se.duration) AS avg_duration_ms,
        AVG(se.duration / 1000 * se.memory_size / 1024
            * 0.0000166667 + 0.0000002) * 1e6

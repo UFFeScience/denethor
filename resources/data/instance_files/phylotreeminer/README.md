@@ -23,15 +23,15 @@ generator, described in [docs/instance_file_format.md](../../../../docs/instance
 
 The instances take the transfer times and the time and cost matrix from the five AWS Lambda executions only; from the
 AWS EC2 execution they take only the computation time of each task (`vm_cpu_time`, from the computation-time
-statistic that each activity records, such as `tree_duration`). The EC2 transfers estimated by adjustment 06 and the makespans recalculated by adjustment 05 do not enter
-them. One estimate does: the input transfer of `maf_database_creator` on AWS Lambda, recorded as zero because the
-subtrees were packaged with the function, is the mean download time of the size range of each file in `file_metrics`
-(applied before the dump in execution groups 1 to 3, and by adjustment 02 in group 4). It gives the read time of the
-subtree files in the data section and is part of the duration, the read time and the cost of the
-`maf_database_creator` tasks in the matrix, and so of the limits of the header; their computation time
-(`task_time_cpu`, the duration without the transfers) does not include it. The rules are described in
-[database/adjustments/README.md](../../../../database/adjustments/README.md), sections "The subtree cache in
-`maf_database_creator`" and "The transfer in EC2 executions".
+statistic that each activity records, such as `tree_duration`). The EC2 transfers estimated by adjustment 06 and the
+makespans recalculated by adjustment 05 do not enter them. One estimate does: the input transfer of
+`maf_database_creator` on AWS Lambda, recorded as zero because the subtrees were packaged with the function, is the
+mean download time of the size range of each file in `file_metrics` (applied before the dump in execution groups 1 to
+3, and by adjustment 02 in group 4). It gives the read time of the subtree files in the data section and is part of
+the duration, the read time and the cost of the `maf_database_creator` tasks in the matrix, and so of the limits of
+the header; their computation time (`task_time_cpu`, the duration without the transfers) does not include it. The
+rules are described in [database/adjustments/README.md](../../../../database/adjustments/README.md), sections "The
+subtree cache in `maf_database_creator`" and "The transfer in EC2 executions".
 
 `instances.csv` (`;` as field separator) lists the instances:
 
@@ -72,6 +72,3 @@ executions have those rows (`we_id` 280 to 297), were inconsistent: in `I070`, `
 announced 281, 241, 271 and 301 tasks, and the file had 211, 161, 181 and 201 task lines. Their time and cost limits
 followed another rule (in `I100`, 6,015.10 s and USD 0.0136, against 131.25 s and USD 0.2496 in the file of this
 folder).
-
-The earlier instance sets of the repository (257 files), removed from this release, remain in tag V1.0, under
-`resources/data/instance_files/`.

@@ -2,7 +2,7 @@
 # Reproduces the published results from the data in this repository, with no AWS account:
 #
 #   1. restores the provenance database in its final state into a new database;
-#   2. runs the queries of database/thesis_queries/ and database/article_queries/ and compares each
+#   2. runs the queries of database/provenance_queries/ and database/article_queries/ and compares each
 #      result with the saved output;
 #   3. exports the derivation path of an input file as PROV-N with the Provenance Exporter and compares
 #      the document with the saved one;
@@ -66,12 +66,13 @@ else
 fi
 psql -X -d "$database" -At -F ' ' <<'SQL'
 SELECT 'workflow executions:', count(*) FROM workflow_execution
-UNION ALL SELECT 'task executions:', count(*) FROM service_execution
+UNION ALL SELECT 'activations:', count(*) FROM service_execution
 UNION ALL SELECT 'files:', count(*) FROM file;
 SQL
 
 echo "== 2. Queries"
-PGDATABASE=$database "$python" database/thesis_queries/validate.py database/thesis_queries database/article_queries
+PGDATABASE=$database "$python" database/provenance_queries/validate.py \
+    database/provenance_queries database/article_queries
 
 echo "== 3. Provenance Exporter: derivation path of $file in $execution"
 "$python" src/export_provenance.py --file "$file" --execution "$execution" \
