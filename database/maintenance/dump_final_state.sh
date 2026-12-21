@@ -12,18 +12,19 @@
 #      table before and after the SQL, and the SHA-256 and size of the new dump; then drops the work
 #      database.
 #
-# Needs the PostgreSQL 16 client tools (createdb, dropdb, pg_restore, pg_dump, psql), a server of the same
-# version or newer with the role denethor (CREATE ROLE denethor NOLOGIN), and a user that may create
-# objects owned by it (a superuser, or a member of denethor). The connection follows the libpq variables
-# (PGHOST, PGPORT, PGUSER, PGPASSWORD).
+# Needs the PostgreSQL 16 client tools (createdb, dropdb, pg_restore, pg_dump, psql), a PostgreSQL 16 server
+# with the role denethor (CREATE ROLE denethor NOLOGIN), and a user that may create objects owned by it (a
+# superuser, or a member of denethor). The connection follows the libpq variables (PGHOST, PGPORT, PGUSER,
+# PGPASSWORD).
 #
 #   database/maintenance/dump_final_state.sh [--from DUMP] [--sql FILE]... [--database NAME] [--output FILE] [--keep]
 #
 #   --from DUMP       dump to start from (default: database/final_state/pg_dump_final_state.backup)
 #   --sql FILE        SQL file to run after the restore; repeat it for more than one file
 #   --database NAME   work database to create (default: denethor_final_state_dump); the script stops if it
-#                     already exists. The dump records this name in its header: the dump of final_state/
-#                     comes from a work database named denethor
+#                     already exists. The dump records in its header this name and the locale of the work
+#                     database, which is that of the cluster: the dump of final_state/ comes from a work
+#                     database named denethor, with LC_COLLATE en_US.UTF-8 and LC_CTYPE pt_BR.UTF-8
 #   --output FILE     the new dump (default: .tmp/pg_dump_final_state.backup)
 #   --keep            leave the work database in place at the end
 #
@@ -43,7 +44,7 @@ while [ $# -gt 0 ]; do
         --database) database=$2; shift 2 ;;
         --output) output=$2; shift 2 ;;
         --keep) keep=yes; shift ;;
-        -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done

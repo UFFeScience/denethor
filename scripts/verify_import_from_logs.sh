@@ -2,7 +2,7 @@
 # Checks that the published provenance comes from the published logs: imports the 228 executions of groups 1 to 4
 # from the archived logs into an empty database, restores the dump of 2025-06-29 into another one and compares the
 # two by natural key (scripts/verify_import_from_logs.sql). No AWS account is needed: the import runs with
-# --offline. It takes about 30 minutes, most of it in the import, so it is not part of scripts/reproduce.sh.
+# --offline. It takes about 45 minutes, most of it in the import, so it is not part of scripts/reproduce.sh.
 #
 #   1. reads the run folders run_1 to run_4 of resources/logs/aws_lambda and resources/logs/aws_ec2 from the
 #      working tree or, when they are not there (a sparse checkout), exports them from HEAD with git archive

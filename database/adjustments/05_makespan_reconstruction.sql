@@ -13,7 +13,9 @@
 -- service_execution (Lambda: original + reconstructed download; EC2: original + download + upload).
 -- end_time does not change (it is the measurement).
 -- Idempotent by construction: it always recalculates from original_values, so it can be rerun after
--- any new adjustment of the activations. Reversible with the rollback block commented out at the end.
+-- any new adjustment of the activations. It stops, and the whole transaction is undone, if the check
+-- of 5.3 finds an execution out of place (for example, when 02 or 06 was undone before 05). Reversible
+-- with the rollback block commented out at the end.
 -- =====================================================================================================
 
 BEGIN;
@@ -45,7 +47,8 @@ FROM (
 WHERE d.we_id = we.we_id AND we.original_values IS NOT NULL;
 -- expected: UPDATE 228 on every run (recalculation)
 
--- ---------- 5.3) check (must return 228 / 0 / 0 / 0) ----------
+-- ---------- 5.3) check (must return 228 / 0 / 0 / 0; the DO block after it stops the script if one of
+-- the last three is not 0) ----------
 -- incoerente: duration != measured + delta; soma_maior: sum of the activations > makespan (it cannot
 -- be, they run in series); sem_ajuste: execution with the flag but without any adjusted activation
 SELECT COUNT(*) FILTER (WHERE we.updated_duration) AS reconstruidas,
@@ -62,6 +65,34 @@ JOIN (
     JOIN provider_configuration pc ON pc.conf_id = se.provider_conf_id
     GROUP BY se.we_id
 ) d ON d.we_id = we.we_id;
+
+DO $$
+DECLARE v_incoerente bigint; v_soma_maior bigint; v_sem_ajuste bigint;
+BEGIN
+    SELECT COUNT(*) FILTER (WHERE ABS(we.duration - ((we.original_values::jsonb->>'duration')::float + d.delta))
+                                  > 0.001),
+           COUNT(*) FILTER (WHERE d.soma_se > we.duration),
+           COUNT(*) FILTER (WHERE d.ajustadas = 0)
+    INTO v_incoerente, v_soma_maior, v_sem_ajuste
+    FROM workflow_execution we
+    JOIN (
+        SELECT se.we_id,
+               SUM(CASE WHEN se.updated_consumed_duration
+                        THEN se.duration - (se.original_values::jsonb->>'duration')::float ELSE 0 END) AS delta,
+               SUM(se.duration) AS soma_se,
+               COUNT(*) FILTER (WHERE se.updated_consumed_duration) AS ajustadas
+        FROM service_execution se
+        JOIN provider_configuration pc ON pc.conf_id = se.provider_conf_id
+        GROUP BY se.we_id
+    ) d ON d.we_id = we.we_id
+    WHERE we.updated_duration;
+    IF v_incoerente <> 0 OR v_soma_maior <> 0 OR v_sem_ajuste <> 0 THEN
+        RAISE EXCEPTION 'check failed: incoerente=% soma_maior=% sem_ajuste=%; if 02 or 06 was undone after 05, '
+            'run the rollback block at the end of this script, then this script again',
+            v_incoerente, v_soma_maior, v_sem_ajuste;
+    END IF;
+END $$;
+-- expected: DO
 
 -- summary by n x memory (s): measured, reconstructed, ratio
 SELECT we.input_count AS n, p.provider_tag, pc.memory_mb, COUNT(*) AS execucoes,

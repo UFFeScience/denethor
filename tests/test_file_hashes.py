@@ -4,7 +4,7 @@
 The manifest is what the provenance import reads for the logs that have no ``FileHash`` (written before release
 1.1); adjustment 03 writes the same values into the database restored from the dump of 2025-06-29. A manifest with a
 line that is not ``file_name;file_path;sha256`` (three columns, 64 lowercase hexadecimal digits, a pair seen once) is
-refused with the line.
+refused with the line, and a file is looked up in it by its name and its path together.
 """
 import hashlib
 import random
@@ -12,10 +12,11 @@ import re
 import subprocess
 import sys
 from collections import Counter
+from types import SimpleNamespace
 
 import pytest
 
-from denethor.provenance.file_hashes import MANIFEST, ManifestError, load_manifest
+from denethor.provenance.file_hashes import MANIFEST, FileHashError, ManifestError, fill_from_manifest, load_manifest
 from denethor.utils.file_utils import sha256_of_file
 
 # Folder of resources/data of each group of files (the folder of file_path in the bucket)
@@ -57,7 +58,7 @@ def test_the_manifest_and_adjustment_03_have_the_same_values(repo_root):
 
 
 def test_the_generator_of_adjustment_03_writes_the_committed_sql_and_manifest(repo_root, tmp_path):
-    """Without ``--regenerate-mafdb`` (about 21 minutes), which compares the regenerated mafdb with resources/data."""
+    """Without ``--regenerate-mafdb`` (about 30 minutes), which compares the regenerated mafdb with resources/data."""
     script = repo_root / "database" / "adjustments" / "03_generate_file_hash_code.py"
     result = subprocess.run([sys.executable, "-B", str(script), "--out", str(tmp_path / "03.sql"),
                              "--manifest", str(tmp_path / "file_hashes.csv")],
@@ -121,3 +122,30 @@ def test_the_same_name_in_another_path_is_another_file_of_the_manifest(tmp_path)
     path = tmp_path / "file_hashes.csv"
     path.write_text("\n".join([HEADER, f"a;tree/a;{SHA}", f"a;subtree/a;{SHA}"]) + "\n", "utf-8")
     assert load_manifest(path) == {("a", "tree/a"): SHA, ("a", "subtree/a"): SHA}
+
+
+def _transfer(name, path):
+    """A transfer read from a log without ``FileHash``, with the attributes of ``ExecutionFile`` that the lookup reads
+    (the model classes would configure the SQLAlchemy mappers in this process)."""
+    return SimpleNamespace(file=SimpleNamespace(file_name=name, file_bucket="denethor", file_path=path,
+                                                file_hash_code=None))
+
+
+def test_the_manifest_is_looked_up_by_the_name_and_the_path_together(tmp_path):
+    """Two lines with one name in two paths and two with one path for two names: each file gets the hash of its own
+    line, and a file whose name or path is in the manifest only together with another path or name is refused."""
+    hashes = {key: hashlib.sha256(repr(key).encode()).hexdigest()
+              for key in [("a", "tree/a"), ("a", "subtree/a"), ("b", "mafdb/x"), ("c", "mafdb/x")]}
+    path = tmp_path / "file_hashes.csv"
+    path.write_text("\n".join([HEADER] + [f"{name};{file_path};{sha}" for (name, file_path), sha in hashes.items()])
+                    + "\n", "utf-8")
+    manifest = load_manifest(path)
+
+    transfers = [_transfer(name, file_path) for name, file_path in hashes]
+    fill_from_manifest(transfers, "activation", manifest)
+    assert {(t.file.file_name, t.file.file_path): t.file.file_hash_code for t in transfers} == hashes
+
+    for name, file_path in [("a", "mafdb/a"), ("d", "mafdb/x")]:
+        with pytest.raises(FileHashError, match=re.escape(f"{name} (path {file_path}) has no FileHash and the file is "
+                                                          "not in the manifest")):
+            fill_from_manifest([_transfer(name, file_path)], "activation", manifest)

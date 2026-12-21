@@ -403,11 +403,13 @@ The scripts always use the latest version of both layers. If the function alread
 
 ### 6. Run the workflow
 
-The published Lambda sweep (five memory sizes, input sets of 2, 5 and 10 files) is one command, from the repository root:
+A sweep is one command, from the repository root. For example, five memory sizes with input sets of 2, 5 and 10 files:
 
 ```bash
 python src/run_on_aws_lambda.py --memory 128 256 512 1024 2048 --inputs first:2 --inputs first:5 --inputs first:10
 ```
+
+The Lambda sweep of group 1 (`resources/logs/aws_lambda/run_1__first_n_files_002_to_050/`) has the same five memory sizes and eleven input sets: the first 2, 5, 10, 15, …, 50 files.
 
 The three entry points, `src/run_on_aws_lambda.py`, `src/run_on_aws_ec2.py` and `src/run_locally.py`, each fixed to its provider, take the same options:
 
@@ -442,6 +444,8 @@ cd scripts/aws/ec2
 ./copy_denethor_to_instance.sh libs     # ClustalW Linux binary
 ./connect_to_instance.sh
 ```
+
+`manage_instances.sh create` launches an instance of the image `AMI_ID`, of type `EC2_INSTANCE_TYPE`, with the key pair `KEY_NAME` and the security group `SG_ID`, and prints its ID without recording it. The commands that act on an instance (`start`, `stop` and `terminate` of `manage_instances.sh`, and the other scripts) take its ID as their last argument or, without it, from `EC2_INSTANCE_ID` in `.env`. `create_amazon_linux_instance.sh` prepares an image with Python 3.11: it checks the key pair (`KEY_NAME`, `KEY_PATH`) and the VPC (`VPC_ID`), creates the security group `SG_NAME`, open to SSH, if it does not exist, launches an instance of `AMI_ID` and `EC2_INSTANCE_TYPE`, updates its packages, installs Python 3.11 and creates from it the image `AMI_NAME`, printing the IDs of the instance, which it leaves running, and of the image. Both scripts read `AMI_ID`: to launch instances from the new image with `manage_instances.sh create`, set `AMI_ID` to its ID.
 
 On the instance, with the Python 3.11 that the scripts installed, install the dependencies (`copy_denethor_to_instance.sh src` already does it) and replay a Lambda run:
 
@@ -526,7 +530,7 @@ With `--offline`, the importer never calls AWS: it reads the log files that an e
 python src/import_provenance.py resources/logs/aws_lambda/run_1__first_n_files_002_to_050 --offline
 ```
 
-The offline import covers the 228 executions of groups 1 to 4 (folders `run_1` to `run_4` of `resources/logs/aws_lambda/` and `resources/logs/aws_ec2/`); the test executions (`we_id` 1 to 67) and the table `file_metrics` are not covered. The result is the database before the adjustments: it equals the dump of 2025-06-29 (`database/backup_29-06-2025/`) apart from the 642,400 duplicated transfer rows of the dump and the estimated input transfer of `maf_database_creator` on Lambda in groups 1 to 3, where the logs hold the measured value. It is not the published database, which is that dump after the adjustments of `database/adjustments/`; the adjustments address rows by identifier and are written for the dump. `scripts/verify_import_from_logs.sh` runs this comparison (about 30 minutes). A configuration the database lacks takes the values of the file it comes from, so in an empty database the configurations come from `conf/workflow_spec.json` when runs 1 or 2 are imported first.
+The offline import covers the 228 executions of groups 1 to 4 (folders `run_1` to `run_4` of `resources/logs/aws_lambda/` and `resources/logs/aws_ec2/`); the test executions (`we_id` 1 to 67) and the table `file_metrics` are not covered. The result is the database before the adjustments: it equals the dump of 2025-06-29 (`database/backup_29-06-2025/`) apart from the 642,400 duplicated transfer rows of the dump and the estimated input transfer of `maf_database_creator` on Lambda in groups 1 to 3, where the logs hold the measured value. It is not the published database, which is that dump after the adjustments of `database/adjustments/`; the adjustments address rows by identifier and are written for the dump. `scripts/verify_import_from_logs.sh` runs this comparison (about 45 minutes). A configuration the database lacks takes the values of the file it comes from, so in an empty database the configurations come from `conf/workflow_spec.json` when runs 1 or 2 are imported first.
 
 ### Data model
 
@@ -663,7 +667,7 @@ The repository includes the raw data of the experiments run with Denethor, so th
 python -m pytest
 ```
 
-The tests cover the provenance exporter, its command-line script, the provenance importer (offline, from short logs cut from the archived ones, including the import of failed executions), the execution plan, the execution monitor and the run entry points (with fake activities), the instance generator and its validator, and the reader of the workflow specification, and run in about 50 seconds. They make no request to AWS. The tests that need a database start a scratch PostgreSQL server in a temporary folder, so `initdb` and `pg_ctl` must be installed (set `DENETHOR_TEST_PG_BIN` to their folder if they are not found); without them, those tests are skipped.
+The tests cover the provenance exporter, its command-line script, the provenance importer (offline, from short logs cut from the archived ones, including the import of failed executions), the execution plan, the execution monitor and the run entry points (with fake activities), the instance generator and its validator, and the reader of the workflow specification, and run in about three minutes. They make no request to AWS. The tests that need a database start a scratch PostgreSQL server in a temporary folder, so `initdb` and `pg_ctl` must be installed (set `DENETHOR_TEST_PG_BIN` to their folder if they are not found); without them, those tests are skipped.
 
 ## Further documentation
 
@@ -686,6 +690,7 @@ The tests cover the provenance exporter, its command-line script, the provenance
 - Executions run one after the other, and with `--import` each import runs before the next execution starts.
 - The EC2 provider runs the handlers on the machine where the script is started; there is no remote invocation from a separate orchestrator yet.
 - Provenance import supports the `aws_lambda` and `aws_ec2` providers; local runs produce logs and metadata but are not imported.
+- On Lambda, the run scripts wait up to 960 s for the response of each activation (`READ_TIMEOUT_S` in `src/denethor/executor/invoker_lambda.py`, the `read_timeout` of the boto3 client), longer than the timeout of any function, which Lambda limits to 900 s: an activation that reaches the timeout of its function ends with the Lambda error `Task timed out`, and the execution is recorded as failed. The client sends each request once (`total_max_attempts=1` in the same file), so a throttled request or a connection error also ends the execution as failed, and no activation is invoked twice. The published executions ran before this change; their longest activation took 91.7 s, less than the wait of the client then.
 - The Lambda functions use the `python3.10` runtime, on which the published executions ran. AWS deprecated it on 31 October 2026 and will block the creation of new functions with it; a new deployment needs a later runtime, which this release has not been tested on.
 
 ## Academic context

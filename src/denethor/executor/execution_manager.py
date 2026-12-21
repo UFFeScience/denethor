@@ -137,7 +137,7 @@ def execute_by_provider(
         return invoker_lambda.invoke(
             function_name=activity,
             memory=memory,
-            timeout=240,
+            timeout=invoker_lambda.READ_TIMEOUT_S,
             async_invoke=False,
             payload=payload,
         )

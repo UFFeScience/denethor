@@ -154,6 +154,10 @@ FROM service_execution;
 COMMIT;
 
 -- ---------- ROLLBACK (not part of the adjustment; run only if it must be undone) ----------
+-- Undo 05 first (the rollback block at the end of 05_makespan_reconstruction.sql), then run this
+-- block, then run 05_makespan_reconstruction.sql again. In the other order, 05 stops at its check:
+-- the 25 executions of group 4 no longer have an adjusted activation and keep the reconstructed makespan.
+-- Then undo 05 and run it again.
 /*
 BEGIN;
 UPDATE execution_file ef SET transfer_duration = 0

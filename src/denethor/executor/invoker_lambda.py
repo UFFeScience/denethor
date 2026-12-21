@@ -1,6 +1,12 @@
 from typing import Dict
 import boto3, json
 
+# Lambda stops a function at its timeout, at most 900 s, and the synchronous response then carries the error
+# "Task timed out". The client waits longer than any function timeout and never sends the request again: each new
+# request would be a new invocation of the function.
+LAMBDA_MAX_TIMEOUT_S = 900
+READ_TIMEOUT_S = LAMBDA_MAX_TIMEOUT_S + 60
+
 
 def invoke(
     function_name: str,
@@ -15,7 +21,8 @@ def invoke(
     Parameters:
     - function_name (str): The name of the Lambda function to invoke.
     - memory (int): The memory allocated for the Lambda function execution.
-    - timeout (int): The timeout for the request in seconds.
+    - timeout (int): How long the client waits for the response, in seconds (``READ_TIMEOUT_S`` in the run
+      scripts). The request is sent once: boto3 does not send it again after a timeout or an error.
     - async_invoke (bool): Whether to invoke the function asynchronously.
     - payload (dict): The payload to pass to the Lambda function.
 
@@ -35,7 +42,7 @@ def invoke(
         )
 
     lambda_client = boto3.client(
-        "lambda", config=boto3.session.Config(read_timeout=timeout)
+        "lambda", config=boto3.session.Config(read_timeout=timeout, retries={"total_max_attempts": 1})
     )
     invocation_type = "Event" if async_invoke else "RequestResponse"
     

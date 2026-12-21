@@ -148,6 +148,10 @@ GROUP BY 1, 2 ORDER BY 1, MIN(wa.activity_id);
 COMMIT;
 
 -- ---------- ROLLBACK (not part of the adjustment; run only if it must be undone) ----------
+-- Undo 05 first (the rollback block at the end of 05_makespan_reconstruction.sql), then run this
+-- block, then run 05_makespan_reconstruction.sql again. In the other order, 05 stops at its check:
+-- the 38 EC2 executions no longer have an adjusted activation and keep the reconstructed makespan.
+-- Then undo 05 and run it again.
 /*
 BEGIN;
 UPDATE execution_file ef SET transfer_duration = 0
@@ -162,5 +166,4 @@ SET duration = (original_values::jsonb->>'duration')::float,
     updated_duration = FALSE, updated_billed_duration = FALSE
 WHERE updated_produced_duration;
 COMMIT;
--- and rerun 05_makespan_reconstruction.sql to recalculate the makespan
 */

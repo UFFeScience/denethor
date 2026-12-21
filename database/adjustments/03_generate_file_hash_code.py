@@ -12,7 +12,7 @@ Sources (none depends on the database):
     plus the single-file sets (this covers the orphan mafdb, file_id 1447, the aggregation of ORTHOMCL1 alone).
     The name of a mafdb is the sha256 of its canonical content, so name + size equal to those in the database
     guarantee that the regenerated file is the same; the order of the partials in the aggregation does not
-    change the bytes. --regenerate-mafdb repeats that regeneration (about 21 minutes) and stops if a
+    change the bytes. --regenerate-mafdb repeats that regeneration (about 30 minutes) and stops if a
     regenerated file differs from the one in resources/data/mafdb_files.
 
 Rules:
@@ -239,7 +239,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(DENETHOR, "database", "adjustments", "03_fill_file_hash_code.sql"))
     ap.add_argument("--manifest", default=MANIFEST, help="the manifest of the hashes (default: %(default)s)")
     ap.add_argument("--regenerate-mafdb", action="store_true",
-                    help="regenerate the 240 mafdb (about 21 minutes) and stop if one differs from resources/data")
+                    help="regenerate the 240 mafdb (about 30 minutes) and stop if one differs from resources/data")
     ap.add_argument("--workdir", default=None, help="folder for the regenerated mafdb (default: temporary)")
     args = ap.parse_args()
     if args.regenerate_mafdb:
